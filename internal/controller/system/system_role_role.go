@@ -1,0 +1,127 @@
+package system
+
+import (
+	"context"
+	"iTi-FrameGo/api/system/role"
+	"iTi-FrameGo/internal/model/entity"
+	"iTi-FrameGo/internal/model/model/systemdto"
+	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/tree"
+
+	"github.com/gogf/gf/v2/util/gconv"
+)
+
+func (c *ControllerRole) List(ctx context.Context, req *role.ListReq) (res *role.ListRes, err error) {
+	req.PageReq = nil
+	list, _, err := service.SysRole().ListOrPage(ctx, req.RoleQueryInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.ListRes{
+		RoleListModel: &systemdto.RoleListModel{List: list},
+	}
+	return
+}
+
+func (c *ControllerRole) Page(ctx context.Context, req *role.PageReq) (res *role.PageRes, err error) {
+	list, totalCount, err := service.SysRole().ListOrPage(ctx, req.RoleQueryInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.PageRes{
+		RoleListModel: &systemdto.RoleListModel{List: list},
+	}
+	res.PageRes.Pack(req.PageReq, totalCount)
+	return
+}
+
+func (c *ControllerRole) Detail(ctx context.Context, req *role.DetailReq) (res *role.DetailRes, err error) {
+	detail, err := service.SysRole().Detail(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.DetailRes{
+		RoleDetailModel: detail,
+	}
+	return
+}
+
+func (c *ControllerRole) Create(ctx context.Context, req *role.CreateReq) (res *role.CreateRes, err error) {
+	err = service.SysRole().Create(ctx, req.RoleCreateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.CreateRes{}
+	return
+}
+
+func (c *ControllerRole) Update(ctx context.Context, req *role.UpdateReq) (res *role.UpdateRes, err error) {
+	err = service.SysRole().Update(ctx, req.RoleUpdateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.UpdateRes{}
+	return
+}
+
+func (c *ControllerRole) Delete(ctx context.Context, req *role.DeleteReq) (res *role.DeleteRes, err error) {
+	var ids []string
+	if err = gconv.Scan(req.Ids, &ids); err != nil {
+		return nil, err
+	}
+	err = service.SysRole().Delete(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.DeleteRes{}
+	return
+}
+
+func (c *ControllerRole) Tree(ctx context.Context, req *role.TreeReq) (res *role.TreeRes, err error) {
+	tree, err := service.SysRole().GetRoleTreeByParentId(ctx, req.ParentId)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.TreeRes{
+		List: convertToRoleTreeNodes(tree),
+	}
+	return
+}
+
+func (c *ControllerRole) Status(ctx context.Context, req *role.StatusReq) (res *role.StatusRes, err error) {
+	err = service.SysRole().Status(ctx, req.RoleStatusInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.StatusRes{}
+	return
+}
+
+func (c *ControllerRole) CheckCode(ctx context.Context, req *role.CheckCodeReq) (res *role.CheckCodeRes, err error) {
+	err = service.SysRole().CheckCode(ctx, req.RoleCheckCodeInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.CheckCodeRes{}
+	return
+}
+
+// convertToRoleTreeNodes 转换为角色树节点
+func convertToRoleTreeNodes(nodes []*tree.Node) []*systemdto.RoleTreeNode {
+	result := make([]*systemdto.RoleTreeNode, 0, len(nodes))
+	for _, node := range nodes {
+		roleNode := &systemdto.RoleTreeNode{
+			Node: node,
+		}
+		if node.Data != nil {
+			if role, ok := node.Data.(*entity.SysRole); ok {
+				roleNode.Code = role.Code
+				roleNode.Sort = role.Sort
+				roleNode.Status = role.Status
+				roleNode.DataScope = role.DataScope
+			}
+		}
+		result = append(result, roleNode)
+	}
+	return result
+}

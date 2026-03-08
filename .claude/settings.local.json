@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n \"gerror\\\\.New\" *.go)",
+      "Bash(go build -o /dev/null ./internal/library/storager)",
+      "Bash(xargs grep:*)",
+      "Bash(sort -k2)",
+      "Bash(grep:*)"
+    ]
+  }
+}

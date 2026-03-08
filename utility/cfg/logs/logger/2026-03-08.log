@@ -1,0 +1,6 @@
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Name] 使用 tag 默认值: default_name
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Age] 使用 tag 默认值: 18
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Enabled] 使用 tag 默认值: true
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Tags] 使用 tag 默认值: tag1,tag2
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Age] 使用 tag 默认值: 18
+2026-03-08T20:39:27.322+08:00 [DEBU] D:/Projects/iTi/iTi-FrameGo/utility/cfg/default.go:90: [Config] 字段 [Enabled] 使用 tag 默认值: true

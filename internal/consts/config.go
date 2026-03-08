@@ -1,0 +1,65 @@
+package consts
+
+// RequestEncryptKey
+// 请求加密密钥用于敏感数据加密，16位字符，前后端需保持一致
+// 安全起见，生产环境运行时请注意修改
+var RequestEncryptKey = []byte("noahlannoahlan..")
+
+// 配置分组常量
+const (
+	ConfigGroupWechat  = "wechat"  // 微信配置
+	ConfigGroupStorage = "storage" // 上传配置
+	ConfigGroupSms     = "sms"     // 短信配置
+	ConfigGroupAuth    = "auth"    // 登录配置
+	ConfigGroupBasic   = "basic"   // 基础配置
+	ConfigGroupGeo     = "geo"     // 地理配置
+	ConfigGroupSmtp    = "smtp"    // 邮件配置
+	ConfigGroupRole    = "role"    // 角色配置
+)
+
+// ConfigGroups 所有配置分组（用于遍历）
+var ConfigGroups = []string{
+	ConfigGroupWechat,
+	ConfigGroupStorage,
+	ConfigGroupSms,
+	ConfigGroupAuth,
+	ConfigGroupBasic,
+	ConfigGroupGeo,
+	ConfigGroupSmtp,
+	ConfigGroupRole,
+}
+
+// ConfigGroupNames 配置分组名称映射
+var ConfigGroupNames = map[string]string{
+	ConfigGroupWechat:  "微信配置",
+	ConfigGroupStorage: "上传配置",
+	ConfigGroupSms:     "短信配置",
+	ConfigGroupAuth:    "登录配置",
+	ConfigGroupBasic:   "基础配置",
+	ConfigGroupGeo:     "地理配置",
+	ConfigGroupSmtp:    "邮件配置",
+	ConfigGroupRole:    "角色配置",
+}
+
+// ConfigMaskDemoField 演示环境下需要隐藏的配置
+var ConfigMaskDemoField = map[string]struct{}{
+	// 邮箱
+	"smtpUser": {}, "smtpPass": {},
+
+	// 云存储
+	"uploadUCloudPublicKey": {}, "uploadUCloudPrivateKey": {}, "uploadCosSecretId": {}, "uploadCosSecretKey": {},
+	"uploadOssSecretId": {}, "uploadOssSecretKey": {}, "uploadQiNiuAccessKey": {}, "uploadQiNiuSecretKey": {},
+
+	// 地图
+	"geoAmapWebKey": {},
+
+	// 短信
+	"smsAliYunAccessKeyID": {}, "smsAliYunAccessKeySecret": {}, "smsTencentSecretId": {}, "smsTencentSecretKey": {},
+
+	// 支付
+	"payWxPayMchId": {}, "payWxPaySerialNo": {}, "payWxPayAPIv3Key": {}, "payWxPayPrivateKey": {}, "payQQPayMchId": {}, "payQQPayApiKey": {},
+
+	// 微信
+	"officialAccountAppSecret": {}, "officialAccountToken": {}, "officialAccountEncodingAESKey": {}, "openPlatformAppSecret": {},
+	"openPlatformToken": {}, "openPlatformEncodingAESKey": {},
+}

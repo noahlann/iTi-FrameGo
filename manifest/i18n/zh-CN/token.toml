@@ -1,0 +1,14 @@
+# Token 错误消息
+
+"token.invalid" = "登录凭证无效，请重新登录"
+"token.expired" = "登录已过期，请重新登录"
+"token.account.disabled" = "账号已被禁用，请联系管理员"
+"token.kickedout" = "您已被强制下线"
+"token.activity.timeout" = "长时间未操作，请重新登录"
+"token.replaced" = "账号已在其他设备登录，如非本人操作请及时修改密码"
+"token.storage.error" = "系统繁忙，请稍后重试"
+"token.invalid.param" = "请求参数无效"
+"token.session.error" = "会话异常，请重新登录"
+"token.plugin.notfound" = "认证服务未初始化"
+"token.context.notinit" = "认证上下文未初始化"
+"token.notlogin" = "请先登录"

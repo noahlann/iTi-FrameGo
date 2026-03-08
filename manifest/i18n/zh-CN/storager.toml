@@ -1,0 +1,16 @@
+# 存储错误消息
+
+"storager.driver.notfound" = "存储驱动不存在"
+"storager.object.notfound" = "文件不存在"
+"storager.upload.failed" = "文件上传失败"
+"storager.download.failed" = "文件下载失败"
+"storager.delete.failed" = "文件删除失败"
+"storager.objectkey.invalid" = "无效的文件路径"
+"storager.multipart.notfound" = "分片上传进度不存在，请重新上传"
+"storager.part.uploaded" = "该分片已上传"
+"storager.filetype.invalid" = "不支持的文件类型"
+"storager.file.toolarge" = "文件大小超过限制"
+"storager.driver.initfailed" = "存储驱动初始化失败"
+"storager.config.invalid" = "存储配置无效"
+"storager.merge.failed" = "分片合并失败"
+"storager.storage.error" = "存储服务异常，请稍后重试"

@@ -1,0 +1,26 @@
+
+# CLI tool, only in development environment.
+# https://goframe.org/docs/cli
+gfcli:
+  gen:
+    # https://goframe.org/docs/cli/gen-dao
+    dao:
+      - link: "mysql:root:root@tcp(127.0.0.1:3307)/iti-go"
+        descriptionTag: true
+        #        tables:          ""                                    # 指定当前数据库中需要执行代码生成的数据表。如果为空，表示数据库的所有表都会生成。
+        # tablesEx:        ""                        # 指定当前数据库中需要排除代码生成的数据表。
+        # removePrefix: ""                         # 移除前缀，例如："sys_"，表示移除数据表前缀"sys_"。
+        noModelComment: true
+        # jsonCase: "Snake"
+        gJsonSupport: true
+        clear: false
+    enums:
+      src:  "internal/consts"
+      path: "../boot/boot_enums.go"
+      prefixes: 
+      - github.com/gogf
+      - iTi-FrameGo
+  docker:
+    build: "-a amd64 -s linux -p temp -ew"
+    tagPrefixes:
+      - my.image.pub/my-app

@@ -1,0 +1,15 @@
+# Token Error Messages
+
+"token.invalid" = "Invalid credentials, please login again"
+"token.expired" = "Session expired, please login again"
+"token.account.disabled" = "Account has been disabled, please contact administrator"
+"token.kickedout" = "You have been forced offline"
+"token.activity.timeout" = "Session timeout due to inactivity, please login again"
+"token.replaced" = "Account logged in on another device, please change password if this was not you"
+"token.storage.error" = "System busy, please try again later"
+"token.invalid.param" = "Invalid request parameters"
+"token.session.error" = "Session error, please login again"
+"token.plugin.notfound" = "Authentication service not initialized"
+"token.context.notinit" = "Authentication context not initialized"
+"token.notlogin" = "Please login first"
+

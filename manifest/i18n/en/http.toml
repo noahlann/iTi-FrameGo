@@ -1,0 +1,17 @@
+400 = "Bad Request"
+401 = "Unauthorized"
+403 = "Forbidden"
+404 = "Not Found"
+500 = "Internal Server Error"
+
+# Common Response
+"success" = "Operation successful"
+
+# Auth Related
+"auth.unauthorized" = "Not logged in"
+"auth.forbidden" = "Permission denied"
+"auth.permission.failed" = "Permission check failed"
+
+# Demo Mode
+"demo.limit" = "Operation not allowed in demo mode!"
+

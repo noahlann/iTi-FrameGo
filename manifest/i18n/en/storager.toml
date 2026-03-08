@@ -1,0 +1,16 @@
+# Storage Error Messages
+
+"storager.driver.notfound" = "Storage driver not found"
+"storager.object.notfound" = "File not found"
+"storager.upload.failed" = "File upload failed"
+"storager.download.failed" = "File download failed"
+"storager.delete.failed" = "File deletion failed"
+"storager.objectkey.invalid" = "Invalid file path"
+"storager.multipart.notfound" = "Multipart upload progress not found, please re-upload"
+"storager.part.uploaded" = "This part has already been uploaded"
+"storager.filetype.invalid" = "Unsupported file type"
+"storager.file.toolarge" = "File size exceeds limit"
+"storager.driver.initfailed" = "Storage driver initialization failed"
+"storager.config.invalid" = "Invalid storage configuration"
+"storager.merge.failed" = "Failed to merge file parts"
+"storager.storage.error" = "Storage service error, please try again later"
