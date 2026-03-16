@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/library/casbin"
 	"iTi-FrameGo/internal/library/permission"
+	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/router"
 	"iTi-FrameGo/internal/service"
 
@@ -52,24 +53,56 @@ const swaggerTemplate = `
 `
 
 const redocTemplate = `
-<!DOCTYPE html>
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>body{margin:0;padding:0}</style>
+</head>
+<body>
+  <redoc spec-url="{SwaggerUIDocUrl}"></redoc>
+  <script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
+</body>
+</html>
+`
+
+const scalarTemplate = `
+<!doctype html>
 <html>
   <head>
-    <title>My Redoc</title>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <style>
-      body {
-        margin: 0;
-        padding: 0;
-      }
-    </style>
+    <title>API Reference</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1" />
   </head>
   <body>
-    <redoc spec-url="{SwaggerUIDocUrl}"></redoc>
-    <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.2/bundles/redoc.standalone.js"> </script>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script>
+      Scalar.createApiReference('#app', {
+        url: '{SwaggerUIDocUrl}',
+        agent: {
+          disabled: true
+        },
+        theme: 'moon'
+      })
+    </script>
   </body>
+</html>
+`
+
+const stoplightTemplate = `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="https://unpkg.com/@stoplight/elements/web-components.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/@stoplight/elements/styles.min.css">
+</head>
+<body>
+  <elements-api apiDescriptionUrl="{SwaggerUIDocUrl}" router="hash" layout="sidebar" />
+</body>
 </html>
 `
 
@@ -79,16 +112,11 @@ var (
 		Usage: "http",
 		Brief: "HTTP服务，也可以称为主服务，包含http、websocket、tcpserver多个可对外服务",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
-			// 初始化http服务
 			s := g.Server()
 
-			// 初始化请求前回调
 			s.BindHookHandler("/*any", ghttp.HookBeforeServe, service.Hook().BeforeServe)
-
-			// 请求响应结束后回调
 			s.BindHookHandler("/*any", ghttp.HookAfterOutput, service.Hook().AfterOutput)
 
-			// 注册全局中间件（ResponseHandler 需在 Ctx 之后，以使用 i18n）
 			globalHandlers := make([]ghttp.HandlerFunc, 0)
 			globalHandlers = append(globalHandlers, service.Middleware().Ctx)
 			globalHandlers = append(globalHandlers, service.Middleware().ResponseHandler)
@@ -100,48 +128,37 @@ var (
 			s.BindMiddleware("/*any", globalHandlers...)
 
 			s.Group("/", func(group *ghttp.RouterGroup) {
-				// 通用路由
 				router.Common(ctx, group)
-				// API路由
 				router.Api(ctx, group)
-				// 后台路由
 				router.System(ctx, group)
-
-				// 注册websocket路由
-				// router.WebSocket(ctx, group)
 			})
 
-			// 设置 Swagger UI 模板
-			s.SetSwaggerUITemplate(template)
+			s.SetSwaggerUITemplate(scalarTemplate)
 
-			// // 启动服务监控
-			// service.AdminMonitor().StartMonitor(ctx)
-
-			// 加载ip访问黑名单
 			service.SysBlackList().Load(ctx)
 
-			// 启动服务（非阻塞），此时路由已完全注册
 			if err = s.Start(); err != nil {
 				return err
 			}
 
-			// 收集并保存权限码（在路由注册完成后，传入已注册路由的 Server 实例）
-			if err = permission.GetCollector().CollectAndSave(ctx, s); err != nil {
-				g.Log().Error(ctx, "收集权限码失败:", err)
-				// 不中断启动，只记录错误
+			// normalizeOpenAPISpec(s.GetOpenApi())
+
+			if err = routemeta.Build(s); err != nil {
+				g.Log().Error(ctx, "构建路由元数据缓存失败:", err)
+				return err
 			}
 
-			// 初始化casbin权限
+			if err = permission.GetCollector().CollectAndSave(ctx); err != nil {
+				g.Log().Error(ctx, "收集权限码失败:", err)
+			}
+
 			casbin.InitEnforcer(ctx)
 
 			serverWg.Add(1)
-
-			// 信号监听
 			signalListen(ctx, signalHandlerForOverall)
 
 			<-serverCloseSignal
-			// websocket.Stop() // 关闭websocket
-			_ = s.Shutdown() // 关闭http服务，主服务建议放在最后一个关闭
+			_ = s.Shutdown()
 			g.Log().Debug(ctx, "http successfully closed ..")
 			serverWg.Done()
 

@@ -107,7 +107,7 @@ func (bus *EventBus) Unsubscribe(eventName string, handlerName string) error {
 
 	handlers, exists := bus.handlers[eventName]
 	if !exists {
-		return gerror.Newf("事件 %s 不存在", eventName)
+		return gerror.Newf("事件不存在：%s", eventName)
 	}
 
 	// 查找并移除处理器
@@ -119,7 +119,7 @@ func (bus *EventBus) Unsubscribe(eventName string, handlerName string) error {
 		}
 	}
 
-	return gerror.Newf("处理器 %s 不存在", handlerName)
+	return gerror.Newf("处理器不存在：%s", handlerName)
 }
 
 // PublishSync 发布同步事件（阻塞等待所有处理器完成）
@@ -249,7 +249,7 @@ func (bus *EventBus) executeHandler(event *Event, config *HandlerConfig) *Handle
 		// 检查是否超时
 		if ctx.Err() == context.DeadlineExceeded {
 			result.Status = 2 // 超时
-			result.Error = gerror.Newf("处理器执行超时: timeout=%v", config.Timeout)
+			result.Error = gerror.Newf("处理器执行超时：%v", config.Timeout)
 			g.Log().Errorf(event.Context, "处理器执行超时: handler=%s, timeout=%v",
 				config.Name, config.Timeout)
 			break // 超时不重试
@@ -268,7 +268,7 @@ func (bus *EventBus) executeWithTimeout(ctx context.Context, handler Handler, ev
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- gerror.Newf("处理器panic: %v", r)
+				done <- gerror.Newf("处理器发生异常：%v", r)
 			}
 		}()
 		done <- handler(ctx, event)

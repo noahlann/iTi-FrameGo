@@ -10,8 +10,8 @@ import (
 // ========== 部门列表 ==========
 
 type ListReq struct {
-	g.Meta `path:"/list" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"查询部门列表"`
-	*systemdto.DeptQueryInp
+	g.Meta `path:"/dept/list" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"查询部门列表"`
+	systemdto.DeptQueryInp
 }
 
 type ListRes struct {
@@ -22,8 +22,8 @@ type ListRes struct {
 // ========== 部门分页 ==========
 
 type PageReq struct {
-	g.Meta `path:"/page" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"分页查询部门列表"`
-	*systemdto.DeptQueryInp
+	g.Meta `path:"/dept/page" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"分页查询部门列表"`
+	systemdto.DeptQueryInp
 }
 
 type PageRes struct {
@@ -35,8 +35,8 @@ type PageRes struct {
 // ========== 部门详情 ==========
 
 type DetailReq struct {
-	g.Meta `path:"/{id}" method:"get" tags:"Sys-Dept" perm:"system.dept.info" summary:"查询部门详情"`
-	Id     string `json:"id" v:"required" dc:"部门ID"`
+	g.Meta `path:"/dept/{id}" method:"get" tags:"Sys-Dept" perm:"system.dept.info" summary:"查询部门详情"`
+	Id     string `json:"id" p:"id" v:"required" dc:"部门ID"`
 }
 
 type DetailRes struct {
@@ -47,8 +47,8 @@ type DetailRes struct {
 // ========== 创建部门 ==========
 
 type CreateReq struct {
-	g.Meta `path:"/" method:"post" tags:"Sys-Dept" perm:"system.dept.add" summary:"创建部门"`
-	*systemdto.DeptCreateInp
+	g.Meta `path:"/dept" method:"post" tags:"Sys-Dept" perm:"system.dept.add" summary:"创建部门"`
+	systemdto.DeptCreateInp
 }
 
 type CreateRes struct {
@@ -58,8 +58,8 @@ type CreateRes struct {
 // ========== 更新部门 ==========
 
 type UpdateReq struct {
-	g.Meta `path:"/{id}" method:"put" tags:"Sys-Dept" perm:"system.dept.update" summary:"更新部门"`
-	*systemdto.DeptUpdateInp
+	g.Meta `path:"/dept/{id}" method:"put" tags:"Sys-Dept" perm:"system.dept.update" summary:"更新部门"`
+	systemdto.DeptUpdateInp
 }
 
 type UpdateRes struct {
@@ -69,8 +69,8 @@ type UpdateRes struct {
 // ========== 删除部门 ==========
 
 type DeleteReq struct {
-	g.Meta `path:"/" method:"delete" tags:"Sys-Dept" perm:"system.dept.delete" summary:"删除部门"`
-	*basedto.IdsInp
+	g.Meta `path:"/dept" method:"delete" tags:"Sys-Dept" perm:"system.dept.delete" summary:"删除部门"`
+	basedto.IdsInp
 }
 
 type DeleteRes struct {
@@ -80,7 +80,7 @@ type DeleteRes struct {
 // ========== 部门树 ==========
 
 type TreeReq struct {
-	g.Meta `path:"/tree" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"获取部门树"`
+	g.Meta `path:"/dept/tree" method:"get" tags:"Sys-Dept" perm:"system.dept.list" summary:"获取部门树"`
 	Pid    string `json:"pid" dc:"父部门ID（为空则获取全部）"`
 }
 
@@ -92,11 +92,10 @@ type TreeRes struct {
 // ========== 更新部门状态 ==========
 
 type StatusReq struct {
-	g.Meta `path:"/status" method:"put" tags:"Sys-Dept" perm:"system.dept.update" summary:"更新部门状态"`
-	*systemdto.DeptStatusInp
+	g.Meta `path:"/dept/status" method:"put" tags:"Sys-Dept" perm:"system.dept.update" summary:"更新部门状态"`
+	systemdto.DeptStatusInp
 }
 
 type StatusRes struct {
 	g.Meta `mime:"application/json"`
 }
-

@@ -11,8 +11,8 @@ import (
 // ============ 用户属性管理 API ============
 
 type AttributeListReq struct {
-	g.Meta `path:"/attribute/list" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"查询用户属性列表"`
-	*systemdto.UserAttributeQueryInp
+	g.Meta `path:"/user/attribute/list" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"查询用户属性列表"`
+	systemdto.UserAttributeQueryInp
 }
 
 type AttributeListRes struct {
@@ -21,8 +21,8 @@ type AttributeListRes struct {
 }
 
 type AttributePageReq struct {
-	g.Meta `path:"/attribute/page" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"分页查询用户属性"`
-	*systemdto.UserAttributeQueryInp
+	g.Meta `path:"/user/attribute/page" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"分页查询用户属性"`
+	systemdto.UserAttributeQueryInp
 }
 
 type AttributePageRes struct {
@@ -32,8 +32,8 @@ type AttributePageRes struct {
 }
 
 type AttributeCreateReq struct {
-	g.Meta `path:"/attribute" tags:"Sys-User-Attribute" method:"post" perm:"system.user.attribute.add" summary:"创建用户属性"`
-	*systemdto.UserAttributeCreateInp
+	g.Meta `path:"/user/attribute" tags:"Sys-User-Attribute" method:"post" perm:"system.user.attribute.add" summary:"创建用户属性"`
+	systemdto.UserAttributeCreateInp
 }
 
 type AttributeCreateRes struct {
@@ -41,8 +41,8 @@ type AttributeCreateRes struct {
 }
 
 type AttributeUpdateReq struct {
-	g.Meta `path:"/attribute/{id}" tags:"Sys-User-Attribute" method:"put" perm:"system.user.attribute.update" summary:"更新用户属性"`
-	*systemdto.UserAttributeUpdateInp
+	g.Meta `path:"/user/attribute/{id}" tags:"Sys-User-Attribute" method:"put" perm:"system.user.attribute.update" summary:"更新用户属性"`
+	systemdto.UserAttributeUpdateInp
 }
 
 type AttributeUpdateRes struct {
@@ -50,8 +50,8 @@ type AttributeUpdateRes struct {
 }
 
 type AttributeDeleteReq struct {
-	g.Meta `path:"/attribute" tags:"Sys-User-Attribute" method:"delete" perm:"system.user.attribute.delete" summary:"删除用户属性"`
-	*basedto.IdsInp
+	g.Meta `path:"/user/attribute" tags:"Sys-User-Attribute" method:"delete" perm:"system.user.attribute.delete" summary:"删除用户属性"`
+	basedto.IdsInp
 }
 
 type AttributeDeleteRes struct {
@@ -59,8 +59,8 @@ type AttributeDeleteRes struct {
 }
 
 type AttributeGetByUserReq struct {
-	g.Meta `path:"/attribute/user/{userId}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性"`
-	UserId string `json:"userId" dc:"用户ID" v:"required"`
+	g.Meta `path:"/user/attribute/user/{userId}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性"`
+	UserId string `json:"userId" p:"userId" dc:"用户ID" v:"required"`
 }
 
 type AttributeGetByUserRes struct {
@@ -69,9 +69,9 @@ type AttributeGetByUserRes struct {
 }
 
 type AttributeGetByGroupReq struct {
-	g.Meta    `path:"/attribute/user/{userId}/group/{attrGroup}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户指定分组的属性"`
+	g.Meta    `path:"/user/attribute/user/{userId}/group/{attrGroup}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户指定分组的属性"`
 	UserId    string `json:"userId" dc:"用户ID" v:"required"`
-	AttrGroup string `json:"attrGroup" dc:"属性分组" v:"required"`
+	AttrGroup string `json:"attrGroup" p:"attrGroup" dc:"属性分组" v:"required"`
 }
 
 type AttributeGetByGroupRes struct {
@@ -80,8 +80,8 @@ type AttributeGetByGroupRes struct {
 }
 
 type AttributeGetGroupsReq struct {
-	g.Meta `path:"/attribute/user/{userId}/groups" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性分组"`
-	UserId string `json:"userId" dc:"用户ID" v:"required"`
+	g.Meta `path:"/user/attribute/user/{userId}/groups" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性分组"`
+	UserId string `json:"userId" p:"userId" dc:"用户ID" v:"required"`
 }
 
 type AttributeGetGroupsRes struct {
@@ -90,8 +90,8 @@ type AttributeGetGroupsRes struct {
 }
 
 type AttributeBatchSetReq struct {
-	g.Meta `path:"/attribute/batch" tags:"Sys-User-Attribute" method:"post" perm:"system.user.attribute.update" summary:"批量设置用户属性"`
-	*systemdto.UserAttributeBatchSetInp
+	g.Meta `path:"/user/attribute/batch" tags:"Sys-User-Attribute" method:"post" perm:"system.user.attribute.update" summary:"批量设置用户属性"`
+	systemdto.UserAttributeBatchSetInp
 }
 
 type AttributeBatchSetRes struct {

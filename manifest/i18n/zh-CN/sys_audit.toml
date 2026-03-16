@@ -1,0 +1,9 @@
+# 系统审计错误消息
+
+"sys.audit.write.failed" = "写入审计日志失败"
+"sys.audit.list.query.failed" = "查询审计日志列表失败"
+"sys.audit.detail.query.failed" = "查询审计日志详情失败"
+"sys.audit.notfound" = "审计日志不存在"
+"sys.audit.stats.query.failed" = "查询审计日志统计失败"
+"sys.audit.delete.failed" = "删除审计日志失败"
+"sys.audit.clean.failed" = "清理审计日志失败"

@@ -14,9 +14,8 @@ type (
 	IApiAuth interface {
 		PasswordLogin(ctx context.Context, in *authdto.PasswordLoginInp, userType string) (res *authdto.TokenModel, err error)
 		CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, userType string) (res *authdto.TokenModel, err error)
-		// 注册
 		Register(ctx context.Context, in *authdto.RegisterInp, userType string) (res any, err error)
-		RefreshToken(ctx context.Context) (res *authdto.TokenModel, err error)
+		RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp) (res *authdto.TokenModel, err error)
 		Logout(ctx context.Context)
 	}
 )

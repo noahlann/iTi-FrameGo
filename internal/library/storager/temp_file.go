@@ -2,18 +2,19 @@ package storager
 
 import (
 	"context"
-	"iTi-FrameGo/internal/consts"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
+	"iTi-FrameGo/utility/errs"
 )
+
+const defaultTempFileDir = "storage/temp"
 
 var (
 	tempFileManager *TempFileManager
@@ -33,7 +34,7 @@ type TempFileManager struct {
 func GetTempFileManager() *TempFileManager {
 	tempFileOnce.Do(func() {
 		tempFileManager = &TempFileManager{
-			baseDir:   consts.TempFileDir,
+			baseDir:   defaultTempFileDir,
 			files:     make(map[string]*TempFileInfo),
 			cleanTick: time.NewTicker(time.Hour), // 每小时清理一次
 			stopChan:  make(chan struct{}),
@@ -60,10 +61,24 @@ func (m *TempFileManager) SaveTempFile(ctx context.Context, content []byte, ext 
 
 	// 写入文件
 	if err = gfile.PutBytes(filePath, content); err != nil {
-		return "", gerror.Wrap(err, "保存临时文件失败")
+		return "", errs.Wrap(ErrStorageError, err)
 	}
 
 	// 记录文件信息
+	m.TrackTempPath(filePath, expireDuration)
+
+	return filePath, nil
+}
+
+// TrackTempPath 跟踪已有临时路径（文件/目录）
+func (m *TempFileManager) TrackTempPath(filePath string, expireDuration time.Duration) {
+	if filePath == "" {
+		return
+	}
+	if expireDuration <= 0 {
+		expireDuration = 24 * time.Hour
+	}
+
 	m.mu.Lock()
 	m.files[filePath] = &TempFileInfo{
 		FilePath:  filePath,
@@ -71,8 +86,6 @@ func (m *TempFileManager) SaveTempFile(ctx context.Context, content []byte, ext 
 		ExpireAt:  gtime.New(time.Now().Add(expireDuration)),
 	}
 	m.mu.Unlock()
-
-	return filePath, nil
 }
 
 // GetTempFilePath 获取临时文件的完整路径
@@ -86,10 +99,7 @@ func (m *TempFileManager) DeleteTempFile(filePath string) error {
 	delete(m.files, filePath)
 	m.mu.Unlock()
 
-	if gfile.Exists(filePath) {
-		return gfile.Remove(filePath)
-	}
-	return nil
+	return removePath(filePath)
 }
 
 // startCleanup 启动清理协程
@@ -113,10 +123,8 @@ func (m *TempFileManager) cleanup() {
 	for filePath, info := range m.files {
 		if info.ExpireAt != nil && info.ExpireAt.Before(now) {
 			// 删除过期文件
-			if gfile.Exists(filePath) {
-				if err := gfile.Remove(filePath); err != nil {
-					g.Log().Warningf(context.Background(), "删除过期临时文件失败: %s, error: %v", filePath, err)
-				}
+			if err := removePath(filePath); err != nil {
+				g.Log().Warningf(context.Background(), "删除过期临时文件失败: %s, error: %v", filePath, err)
 			}
 			delete(m.files, filePath)
 		}
@@ -155,13 +163,26 @@ func (m *TempFileManager) CleanAll() error {
 	defer m.mu.Unlock()
 
 	for filePath := range m.files {
-		if gfile.Exists(filePath) {
-			if err := gfile.Remove(filePath); err != nil {
-				g.Log().Warningf(context.Background(), "删除临时文件失败: %s, error: %v", filePath, err)
-			}
+		if err := removePath(filePath); err != nil {
+			g.Log().Warningf(context.Background(), "删除临时文件失败: %s, error: %v", filePath, err)
 		}
 	}
 
 	m.files = make(map[string]*TempFileInfo)
 	return nil
+}
+
+func removePath(path string) error {
+	if path == "" || !gfile.Exists(path) {
+		return nil
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return os.RemoveAll(path)
+	}
+	return os.Remove(path)
 }

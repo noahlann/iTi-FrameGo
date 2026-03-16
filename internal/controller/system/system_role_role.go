@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+
 	"iTi-FrameGo/api/system/role"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
@@ -13,24 +14,20 @@ import (
 
 func (c *ControllerRole) List(ctx context.Context, req *role.ListReq) (res *role.ListRes, err error) {
 	req.PageReq = nil
-	list, _, err := service.SysRole().ListOrPage(ctx, req.RoleQueryInp)
+	list, _, err := service.SysRole().ListOrPage(ctx, &req.RoleQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &role.ListRes{
-		RoleListModel: &systemdto.RoleListModel{List: list},
-	}
+	res = &role.ListRes{RoleListModel: &systemdto.RoleListModel{List: list}}
 	return
 }
 
 func (c *ControllerRole) Page(ctx context.Context, req *role.PageReq) (res *role.PageRes, err error) {
-	list, totalCount, err := service.SysRole().ListOrPage(ctx, req.RoleQueryInp)
+	list, totalCount, err := service.SysRole().ListOrPage(ctx, &req.RoleQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &role.PageRes{
-		RoleListModel: &systemdto.RoleListModel{List: list},
-	}
+	res = &role.PageRes{RoleListModel: &systemdto.RoleListModel{List: list}}
 	res.PageRes.Pack(req.PageReq, totalCount)
 	return
 }
@@ -40,14 +37,12 @@ func (c *ControllerRole) Detail(ctx context.Context, req *role.DetailReq) (res *
 	if err != nil {
 		return nil, err
 	}
-	res = &role.DetailRes{
-		RoleDetailModel: detail,
-	}
+	res = &role.DetailRes{RoleDetailModel: detail}
 	return
 }
 
 func (c *ControllerRole) Create(ctx context.Context, req *role.CreateReq) (res *role.CreateRes, err error) {
-	err = service.SysRole().Create(ctx, req.RoleCreateInp)
+	err = service.SysRole().Create(ctx, &req.RoleCreateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +51,7 @@ func (c *ControllerRole) Create(ctx context.Context, req *role.CreateReq) (res *
 }
 
 func (c *ControllerRole) Update(ctx context.Context, req *role.UpdateReq) (res *role.UpdateRes, err error) {
-	err = service.SysRole().Update(ctx, req.RoleUpdateInp)
+	err = service.SysRole().Update(ctx, &req.RoleUpdateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -78,18 +73,16 @@ func (c *ControllerRole) Delete(ctx context.Context, req *role.DeleteReq) (res *
 }
 
 func (c *ControllerRole) Tree(ctx context.Context, req *role.TreeReq) (res *role.TreeRes, err error) {
-	tree, err := service.SysRole().GetRoleTreeByParentId(ctx, req.ParentId)
+	treeNodes, err := service.SysRole().GetRoleTreeByParentId(ctx, req.ParentId)
 	if err != nil {
 		return nil, err
 	}
-	res = &role.TreeRes{
-		List: convertToRoleTreeNodes(tree),
-	}
+	res = &role.TreeRes{List: convertToRoleTreeNodes(treeNodes)}
 	return
 }
 
 func (c *ControllerRole) Status(ctx context.Context, req *role.StatusReq) (res *role.StatusRes, err error) {
-	err = service.SysRole().Status(ctx, req.RoleStatusInp)
+	err = service.SysRole().Status(ctx, &req.RoleStatusInp)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +91,7 @@ func (c *ControllerRole) Status(ctx context.Context, req *role.StatusReq) (res *
 }
 
 func (c *ControllerRole) CheckCode(ctx context.Context, req *role.CheckCodeReq) (res *role.CheckCodeRes, err error) {
-	err = service.SysRole().CheckCode(ctx, req.RoleCheckCodeInp)
+	err = service.SysRole().CheckCode(ctx, &req.RoleCheckCodeInp)
 	if err != nil {
 		return nil, err
 	}
@@ -106,19 +99,16 @@ func (c *ControllerRole) CheckCode(ctx context.Context, req *role.CheckCodeReq) 
 	return
 }
 
-// convertToRoleTreeNodes 转换为角色树节点
 func convertToRoleTreeNodes(nodes []*tree.Node) []*systemdto.RoleTreeNode {
 	result := make([]*systemdto.RoleTreeNode, 0, len(nodes))
 	for _, node := range nodes {
-		roleNode := &systemdto.RoleTreeNode{
-			Node: node,
-		}
+		roleNode := &systemdto.RoleTreeNode{Node: node}
 		if node.Data != nil {
-			if role, ok := node.Data.(*entity.SysRole); ok {
-				roleNode.Code = role.Code
-				roleNode.Sort = role.Sort
-				roleNode.Status = role.Status
-				roleNode.DataScope = role.DataScope
+			if roleData, ok := node.Data.(*entity.SysRole); ok {
+				roleNode.Code = roleData.Code
+				roleNode.Sort = roleData.Sort
+				roleNode.Status = roleData.Status
+				roleNode.DataScope = roleData.DataScope
 			}
 		}
 		result = append(result, roleNode)

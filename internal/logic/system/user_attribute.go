@@ -4,16 +4,17 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/types"
 
 	"github.com/gogf/gf/v2/container/gmap"
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/gogf/gf/v2/util/guid"
 )
@@ -53,7 +54,7 @@ func (s *sSysUserAttribute) ListOrPage(ctx context.Context, in *systemdto.UserAt
 	}
 
 	if err != nil {
-		return nil, 0, gerror.WrapCode(consts.ErrDB, err, "查询用户属性列表失败")
+		return nil, 0, errs.Wrap(ierrs.GenericQueryFailed("用户属性列表"), err)
 	}
 
 	return
@@ -68,10 +69,10 @@ func (s *sSysUserAttribute) Create(ctx context.Context, in *systemdto.UserAttrib
 		Where(dao.SysUserAttribute.Columns().AttrKey, in.AttrKey).
 		Exist()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "检查用户属性失败")
+		return errs.Wrap(ierrs.GenericQueryFailed("用户属性检查"), err)
 	}
 	if exists {
-		return gerror.NewCode(consts.ErrUserAttributeExists)
+		return errs.New(ierrs.ErrUserAttributeExists)
 	}
 
 	// 设置默认值
@@ -81,13 +82,13 @@ func (s *sSysUserAttribute) Create(ctx context.Context, in *systemdto.UserAttrib
 
 	var attrDo *do.SysUserAttribute
 	if err = gconv.Struct(in, &attrDo); err != nil {
-		return gerror.Wrap(err, "数据转换失败")
+		return errs.Wrap(ierrs.GenericConvertFailed("用户属性数据"), err)
 	}
 	attrDo.Id = guid.S()
 
 	_, err = dao.SysUserAttribute.Ctx(ctx).Data(attrDo).OmitNilData().Insert()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "创建用户属性失败")
+		return errs.Wrap(ierrs.GenericCreateFailed("用户属性"), err)
 	}
 	return nil
 }
@@ -97,15 +98,15 @@ func (s *sSysUserAttribute) Update(ctx context.Context, in *systemdto.UserAttrib
 	// 检查属性是否存在
 	exists, err := dao.SysUserAttribute.Ctx(ctx).Where(dao.SysUserAttribute.Columns().Id, in.Id).Exist()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "检查用户属性失败")
+		return errs.Wrap(ierrs.GenericQueryFailed("用户属性检查"), err)
 	}
 	if !exists {
-		return gerror.NewCode(consts.ErrUserAttributeNotFound)
+		return errs.New(ierrs.ErrUserAttributeNotFound)
 	}
 
 	var attrDo *do.SysUserAttribute
 	if err = gconv.Struct(in, &attrDo); err != nil {
-		return gerror.Wrap(err, "数据转换失败")
+		return errs.Wrap(ierrs.GenericConvertFailed("用户属性数据"), err)
 	}
 
 	_, err = dao.SysUserAttribute.Ctx(ctx).
@@ -114,7 +115,7 @@ func (s *sSysUserAttribute) Update(ctx context.Context, in *systemdto.UserAttrib
 		OmitNil().
 		Update()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "更新用户属性失败")
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户属性"), err)
 	}
 	return nil
 }
@@ -125,7 +126,7 @@ func (s *sSysUserAttribute) Delete(ctx context.Context, in *basedto.IdsInp) erro
 		WhereIn(dao.SysUserAttribute.Columns().Id, in.Ids).
 		Delete()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "删除用户属性失败")
+		return errs.Wrap(ierrs.GenericDeleteFailed("用户属性"), err)
 	}
 	return nil
 }
@@ -138,7 +139,7 @@ func (s *sSysUserAttribute) GetUserAttributes(ctx context.Context, userId string
 		Order(dao.SysUserAttribute.Columns().Sort + " ASC").
 		Scan(&list)
 	if err != nil {
-		return nil, gerror.WrapCode(consts.ErrDB, err, "查询用户属性失败")
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("用户属性"), err)
 	}
 
 	// 构建嵌套Map结构: {group: {key: value}}
@@ -170,7 +171,7 @@ func (s *sSysUserAttribute) GetUserAttributesByGroup(ctx context.Context, userId
 		Order(dao.SysUserAttribute.Columns().Sort + " ASC").
 		Scan(&list)
 	if err != nil {
-		return nil, gerror.WrapCode(consts.ErrDB, err, "查询用户属性失败")
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("用户属性"), err)
 	}
 
 	// 使用 gmap 存储，value 根据 attr_type 进行类型转换
@@ -191,7 +192,7 @@ func (s *sSysUserAttribute) GetUserAttributeGroups(ctx context.Context, userId s
 		Distinct().
 		Array()
 	if err != nil {
-		return nil, gerror.WrapCode(consts.ErrDB, err, "查询用户属性分组失败")
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("用户属性分组"), err)
 	}
 
 	return gconv.Strings(groups), nil
@@ -210,7 +211,7 @@ func (s *sSysUserAttribute) BatchSet(ctx context.Context, in *systemdto.UserAttr
 					Where(dao.SysUserAttribute.Columns().AttrKey, key).
 					Scan(&existingAttr)
 				if err != nil {
-					return gerror.WrapCode(consts.ErrDB, err, "检查用户属性失败")
+					return errs.Wrap(ierrs.GenericQueryFailed("用户属性检查"), err)
 				}
 
 				// 准备数据
@@ -227,7 +228,7 @@ func (s *sSysUserAttribute) BatchSet(ctx context.Context, in *systemdto.UserAttr
 						Where(dao.SysUserAttribute.Columns().Id, existingAttr.Id).
 						Update()
 					if err != nil {
-						return gerror.WrapCode(consts.ErrDB, err, "更新用户属性失败")
+						return errs.Wrap(ierrs.GenericUpdateFailed("用户属性"), err)
 					}
 				} else {
 					// 插入
@@ -242,7 +243,7 @@ func (s *sSysUserAttribute) BatchSet(ctx context.Context, in *systemdto.UserAttr
 						}).
 						Insert()
 					if err != nil {
-						return gerror.WrapCode(consts.ErrDB, err, "创建用户属性失败")
+						return errs.Wrap(ierrs.GenericCreateFailed("用户属性"), err)
 					}
 				}
 			}
@@ -257,7 +258,7 @@ func (s *sSysUserAttribute) DeleteByUser(ctx context.Context, userId string) err
 		Where(dao.SysUserAttribute.Columns().UserId, userId).
 		Delete()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "删除用户属性失败")
+		return errs.Wrap(ierrs.GenericDeleteFailed("用户属性"), err)
 	}
 	return nil
 }
@@ -269,7 +270,7 @@ func (s *sSysUserAttribute) DeleteByUserAndGroup(ctx context.Context, userId str
 		Where(dao.SysUserAttribute.Columns().AttrGroup, attrGroup).
 		Delete()
 	if err != nil {
-		return gerror.WrapCode(consts.ErrDB, err, "删除用户属性失败")
+		return errs.Wrap(ierrs.GenericDeleteFailed("用户属性"), err)
 	}
 	return nil
 }

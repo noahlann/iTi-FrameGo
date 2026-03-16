@@ -56,7 +56,7 @@ type RoleCreateInp struct {
 
 // 更新角色输入参数
 type RoleUpdateInp struct {
-	Id        string  `json:"id" v:"required" dc:"角色ID"`
+	Id        string  `json:"id" p:"id" v:"required" dc:"角色ID"`
 	ParentId  *string `json:"parentId" dc:"父角色ID"`
 	Name      *string `json:"name" v:"length:1,50" dc:"角色名称"`
 	Code      *string `json:"code" v:"length:1,50" dc:"角色编码"`

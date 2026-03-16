@@ -1,0 +1,4 @@
+# 系统地区错误消息
+
+"sys.area.query.failed" = "查询地区失败"
+"sys.area.notfound" = "地区不存在"

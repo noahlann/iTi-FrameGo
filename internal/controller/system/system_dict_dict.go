@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+
 	"iTi-FrameGo/api/system/dict"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
@@ -9,28 +10,22 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 )
 
-// ========== 字典类型 ==========
-
 func (c *ControllerDict) TypeList(ctx context.Context, req *dict.TypeListReq) (res *dict.TypeListRes, err error) {
 	req.PageReq = nil
-	list, _, err := service.SysDict().TypeListOrPage(ctx, req.DictTypeQueryInp)
+	list, _, err := service.SysDict().TypeListOrPage(ctx, &req.DictTypeQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.TypeListRes{
-		DictTypeListModel: &systemdto.DictTypeListModel{List: list},
-	}
+	res = &dict.TypeListRes{DictTypeListModel: &systemdto.DictTypeListModel{List: list}}
 	return
 }
 
 func (c *ControllerDict) TypePage(ctx context.Context, req *dict.TypePageReq) (res *dict.TypePageRes, err error) {
-	list, totalCount, err := service.SysDict().TypeListOrPage(ctx, req.DictTypeQueryInp)
+	list, totalCount, err := service.SysDict().TypeListOrPage(ctx, &req.DictTypeQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.TypePageRes{
-		DictTypeListModel: &systemdto.DictTypeListModel{List: list},
-	}
+	res = &dict.TypePageRes{DictTypeListModel: &systemdto.DictTypeListModel{List: list}}
 	res.PageRes.Pack(req.PageReq, totalCount)
 	return
 }
@@ -40,14 +35,12 @@ func (c *ControllerDict) TypeDetail(ctx context.Context, req *dict.TypeDetailReq
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.TypeDetailRes{
-		DictTypeDetailModel: detail,
-	}
+	res = &dict.TypeDetailRes{DictTypeDetailModel: detail}
 	return
 }
 
 func (c *ControllerDict) TypeCreate(ctx context.Context, req *dict.TypeCreateReq) (res *dict.TypeCreateRes, err error) {
-	err = service.SysDict().TypeCreate(ctx, req.DictTypeCreateInp)
+	err = service.SysDict().TypeCreate(ctx, &req.DictTypeCreateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +49,7 @@ func (c *ControllerDict) TypeCreate(ctx context.Context, req *dict.TypeCreateReq
 }
 
 func (c *ControllerDict) TypeUpdate(ctx context.Context, req *dict.TypeUpdateReq) (res *dict.TypeUpdateRes, err error) {
-	err = service.SysDict().TypeUpdate(ctx, req.DictTypeUpdateInp)
+	err = service.SysDict().TypeUpdate(ctx, &req.DictTypeUpdateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +71,7 @@ func (c *ControllerDict) TypeDelete(ctx context.Context, req *dict.TypeDeleteReq
 }
 
 func (c *ControllerDict) TypeStatus(ctx context.Context, req *dict.TypeStatusReq) (res *dict.TypeStatusRes, err error) {
-	err = service.SysDict().TypeStatus(ctx, req.DictTypeStatusInp)
+	err = service.SysDict().TypeStatus(ctx, &req.DictTypeStatusInp)
 	if err != nil {
 		return nil, err
 	}
@@ -86,28 +79,22 @@ func (c *ControllerDict) TypeStatus(ctx context.Context, req *dict.TypeStatusReq
 	return
 }
 
-// ========== 字典数据 ==========
-
 func (c *ControllerDict) DataList(ctx context.Context, req *dict.DataListReq) (res *dict.DataListRes, err error) {
 	req.PageReq = nil
-	list, _, err := service.SysDict().DataListOrPage(ctx, req.DictDataQueryInp)
+	list, _, err := service.SysDict().DataListOrPage(ctx, &req.DictDataQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.DataListRes{
-		DictDataListModel: &systemdto.DictDataListModel{List: list},
-	}
+	res = &dict.DataListRes{DictDataListModel: &systemdto.DictDataListModel{List: list}}
 	return
 }
 
 func (c *ControllerDict) DataPage(ctx context.Context, req *dict.DataPageReq) (res *dict.DataPageRes, err error) {
-	list, totalCount, err := service.SysDict().DataListOrPage(ctx, req.DictDataQueryInp)
+	list, totalCount, err := service.SysDict().DataListOrPage(ctx, &req.DictDataQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.DataPageRes{
-		DictDataListModel: &systemdto.DictDataListModel{List: list},
-	}
+	res = &dict.DataPageRes{DictDataListModel: &systemdto.DictDataListModel{List: list}}
 	res.PageRes.Pack(req.PageReq, totalCount)
 	return
 }
@@ -117,14 +104,12 @@ func (c *ControllerDict) DataDetail(ctx context.Context, req *dict.DataDetailReq
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.DataDetailRes{
-		DictDataDetailModel: detail,
-	}
+	res = &dict.DataDetailRes{DictDataDetailModel: detail}
 	return
 }
 
 func (c *ControllerDict) DataCreate(ctx context.Context, req *dict.DataCreateReq) (res *dict.DataCreateRes, err error) {
-	err = service.SysDict().DataCreate(ctx, req.DictDataCreateInp)
+	err = service.SysDict().DataCreate(ctx, &req.DictDataCreateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +118,7 @@ func (c *ControllerDict) DataCreate(ctx context.Context, req *dict.DataCreateReq
 }
 
 func (c *ControllerDict) DataUpdate(ctx context.Context, req *dict.DataUpdateReq) (res *dict.DataUpdateRes, err error) {
-	err = service.SysDict().DataUpdate(ctx, req.DictDataUpdateInp)
+	err = service.SysDict().DataUpdate(ctx, &req.DictDataUpdateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +140,7 @@ func (c *ControllerDict) DataDelete(ctx context.Context, req *dict.DataDeleteReq
 }
 
 func (c *ControllerDict) DataStatus(ctx context.Context, req *dict.DataStatusReq) (res *dict.DataStatusRes, err error) {
-	err = service.SysDict().DataStatus(ctx, req.DictDataStatusInp)
+	err = service.SysDict().DataStatus(ctx, &req.DictDataStatusInp)
 	if err != nil {
 		return nil, err
 	}
@@ -168,8 +153,6 @@ func (c *ControllerDict) GetDataByTypeCode(ctx context.Context, req *dict.GetDat
 	if err != nil {
 		return nil, err
 	}
-	res = &dict.GetDataByTypeCodeRes{
-		List: list,
-	}
+	res = &dict.GetDataByTypeCodeRes{List: list}
 	return
 }

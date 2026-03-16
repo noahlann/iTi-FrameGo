@@ -2,10 +2,11 @@ package token
 
 import (
 	"errors"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/click33/sa-token-go/core"
 	"github.com/click33/sa-token-go/core/manager"
-	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/click33/sa-token-go/core/security"
 	"github.com/gogf/gf/v2/errors/gerror"
 )
 
@@ -25,6 +26,10 @@ const (
 	CodeStorageError    = 10010 // 存储错误
 	CodeInvalidParam    = 10011 // 无效的参数
 	CodeSessionError    = 10012 // Session操作错误
+	CodeRefreshDisabled = 10013 // refresh 功能未启用
+	CodeRefreshInvalid  = 10014 // refresh token 无效
+	CodeRefreshExpired  = 10015 // refresh token 已过期
+	CodeRefreshFailed   = 10016 // refresh 处理失败
 )
 
 // i18n key 定义
@@ -41,13 +46,18 @@ const (
 	I18nPluginNotFound  = "token.plugin.notfound"
 	I18nContextNotInit  = "token.context.notinit"
 	I18nNotLogin        = "token.notlogin"
+	I18nRefreshDisabled = "token.refresh.disabled"
+	I18nRefreshInvalid  = "token.refresh.invalid"
+	I18nRefreshExpired  = "token.refresh.expired"
+	I18nRefreshFailed   = "token.refresh.failed"
 )
 
 // 错误定义
 var (
-	ErrPluginNotFound = gerror.NewCode(gcode.New(CodePluginNotFound, I18nPluginNotFound, nil))
-	ErrContextNotInit = gerror.NewCode(gcode.New(CodeContextNotInit, I18nContextNotInit, nil))
-	ErrNotLogin       = gerror.NewCode(gcode.New(CodeNotLogin, I18nNotLogin, nil))
+	ErrPluginNotFound  = errs.New(errs.Code(CodePluginNotFound, I18nPluginNotFound))
+	ErrContextNotInit  = errs.New(errs.Code(CodeContextNotInit, I18nContextNotInit))
+	ErrNotLogin        = errs.New(errs.Code(CodeNotLogin, I18nNotLogin))
+	ErrRefreshDisabled = errs.New(errs.Code(CodeRefreshDisabled, I18nRefreshDisabled))
 )
 
 // 错误码到 i18n key 的映射
@@ -64,6 +74,10 @@ var codeToI18nKey = map[int]string{
 	CodePluginNotFound:  I18nPluginNotFound,
 	CodeContextNotInit:  I18nContextNotInit,
 	CodeNotLogin:        I18nNotLogin,
+	CodeRefreshDisabled: I18nRefreshDisabled,
+	CodeRefreshInvalid:  I18nRefreshInvalid,
+	CodeRefreshExpired:  I18nRefreshExpired,
+	CodeRefreshFailed:   I18nRefreshFailed,
 }
 
 // saTokenCodeMap Sa-Token 错误码映射
@@ -84,13 +98,16 @@ var saTokenCodeMap = map[int]int{
 
 // saManagerErrMap Sa-Token Manager 错误映射
 var saManagerErrMap = map[error]int{
-	manager.ErrAccountDisabled:    CodeAccountDisabled,
-	manager.ErrNotLogin:           CodeNotLogin,
-	manager.ErrTokenNotFound:      CodeTokenInvalid,
-	manager.ErrInvalidTokenData:   CodeTokenInvalid,
-	manager.ErrLoginLimitExceeded: CodeTokenReplaced,
-	manager.ErrTokenKickout:       CodeKickedOut,
-	manager.ErrTokenReplaced:      CodeTokenReplaced,
+	manager.ErrAccountDisabled:      CodeAccountDisabled,
+	manager.ErrNotLogin:             CodeNotLogin,
+	manager.ErrTokenNotFound:        CodeTokenInvalid,
+	manager.ErrInvalidTokenData:     CodeTokenInvalid,
+	manager.ErrLoginLimitExceeded:   CodeTokenReplaced,
+	manager.ErrTokenKickout:         CodeKickedOut,
+	manager.ErrTokenReplaced:        CodeTokenReplaced,
+	security.ErrInvalidRefreshToken: CodeRefreshInvalid,
+	security.ErrInvalidRefreshData:  CodeRefreshInvalid,
+	security.ErrRefreshTokenExpired: CodeRefreshExpired,
 }
 
 // WrapSaError 将 Sa-Token 错误转换为带错误码的 gerror
@@ -102,7 +119,6 @@ func WrapSaError(err error) error {
 
 	var code int
 
-	// 1. 尝试解析 SaTokenError
 	var saErr *core.SaTokenError
 	if errors.As(err, &saErr) {
 		if c, ok := saTokenCodeMap[saErr.Code]; ok {
@@ -113,7 +129,6 @@ func WrapSaError(err error) error {
 		return newCodeError(code, err.Error())
 	}
 
-	// 2. 尝试匹配 Manager 错误
 	for e, c := range saManagerErrMap {
 		if errors.Is(err, e) {
 			code = c
@@ -121,7 +136,6 @@ func WrapSaError(err error) error {
 		}
 	}
 
-	// 3. 默认错误
 	return newCodeError(CodeStorageError, err.Error())
 }
 
@@ -131,5 +145,5 @@ func newCodeError(code int, message string) error {
 	if i18nKey == "" {
 		i18nKey = I18nStorageError
 	}
-	return gerror.NewCode(gcode.New(code, i18nKey, nil), message)
+	return gerror.NewCode(errs.Code(code, i18nKey), message)
 }

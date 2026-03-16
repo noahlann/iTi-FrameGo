@@ -1,0 +1,14 @@
+# System post error messages
+
+"sys.post.query.failed" = "Failed to query post"
+"sys.post.notfound" = "Post not found"
+"sys.post.name.check.failed" = "Failed to check post name"
+"sys.post.name.exists" = "Post name already exists"
+"sys.post.create.failed" = "Failed to create post"
+"sys.post.check.failed" = "Failed to check post"
+"sys.post.update.failed" = "Failed to update post"
+"sys.post.delete.selection.required" = "Please select posts to delete"
+"sys.post.users.check.failed" = "Failed to check post users"
+"sys.post.users.exists" = "Post [%s] has users and cannot be deleted"
+"sys.post.delete.failed" = "Failed to delete post"
+"sys.post.status.update.failed" = "Failed to update post status"

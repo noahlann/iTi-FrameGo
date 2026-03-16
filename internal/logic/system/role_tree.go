@@ -3,10 +3,11 @@ package system
 import (
 	"context"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/model/entity"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/tree"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/text/gstr"
 )
 
@@ -19,7 +20,7 @@ func (s *sSysRole) GetRoleTree(ctx context.Context) ([]*tree.Node, error) {
 		OrderAsc(dao.SysRole.Columns().Sort).
 		Scan(&roles)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询角色列表失败")
+		return nil, errs.Wrap(ierrs.ErrSysRoleListQueryFailed, err)
 	}
 
 	// 转换为树节点
@@ -46,7 +47,7 @@ func (s *sSysRole) GetRoleTreeByParentId(ctx context.Context, parentId string) (
 	// 获取父角色
 	parent, err := s.GetRoleById(ctx, parentId)
 	if err != nil {
-		return nil, err
+		return nil, errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 查询所有子孙角色
@@ -57,7 +58,7 @@ func (s *sSysRole) GetRoleTreeByParentId(ctx context.Context, parentId string) (
 		OrderAsc(dao.SysRole.Columns().Sort).
 		Scan(&roles)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询角色列表失败")
+		return nil, errs.Wrap(ierrs.ErrSysRoleListQueryFailed, err)
 	}
 
 	// 转换为树节点
@@ -80,7 +81,7 @@ func (s *sSysRole) GetRoleAncestors(ctx context.Context, roleId string) ([]*enti
 	// 获取当前角色
 	role, err := s.GetRoleById(ctx, roleId)
 	if err != nil {
-		return nil, err
+		return nil, errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	if role.Ancestors == "" {
@@ -95,5 +96,8 @@ func (s *sSysRole) GetRoleAncestors(ctx context.Context, roleId string) ([]*enti
 		OrderAsc(dao.SysRole.Columns().Level).
 		Scan(&ancestors)
 
-	return ancestors, err
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysRoleListQueryFailed, err)
+	}
+	return ancestors, nil
 }

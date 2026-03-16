@@ -1,0 +1,12 @@
+# 系统登录日志错误消息
+
+"sys.login_log.export.failed" = "导出登录日志失败"
+"sys.login_log.tags.query.failed" = "获取登录日志导出字段失败"
+"sys.login_log.convert.failed" = "转换登录日志导出数据失败"
+"sys.login_log.list.query.failed" = "查询登录日志列表失败"
+"sys.login_log.sys_log.query.failed" = "查询关联请求日志失败"
+"sys.login_log.delete.failed" = "删除登录日志失败"
+"sys.login_log.write.failed" = "写入登录日志失败"
+"sys.login_log.export.file_name" = "导出登录日志-%s"
+"sys.login_log.export.sheet_name" = "索引条件共%v行,共%v页,当前导出是第%v页,本页共%v行"
+"sys.login_log.response.success" = "成功"

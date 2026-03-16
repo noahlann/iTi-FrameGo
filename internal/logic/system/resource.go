@@ -4,14 +4,15 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/guid"
 )
@@ -97,6 +98,9 @@ func (s *sSysResource) ListOrPage(ctx context.Context, in *systemdto.ResourceQue
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysResourceQueryFailed, err)
+	}
 
 	return
 }
@@ -106,10 +110,10 @@ func (s *sSysResource) Detail(ctx context.Context, id string) (res *systemdto.Re
 	var resource *entity.SysResources
 	err = dao.SysResources.Ctx(ctx).WherePri(id).Scan(&resource)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询资源失败")
+		return nil, errs.Wrap(ierrs.ErrSysResourceQueryFailed, err)
 	}
 	if resource == nil {
-		return nil, gerror.New("资源不存在")
+		return nil, errs.New(ierrs.ErrSysResourceNotFound)
 	}
 
 	res = &systemdto.ResourceDetailModel{
@@ -132,10 +136,10 @@ func (s *sSysResource) Create(ctx context.Context, in *systemdto.ResourceCreateI
 		Where(dao.SysResources.Columns().Code, in.Code).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查权限码失败")
+		return errs.Wrap(ierrs.ErrSysResourceCodeCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("权限码已存在")
+		return errs.New(ierrs.ErrSysResourceCodeExists)
 	}
 
 	// 构建资源数据
@@ -164,7 +168,7 @@ func (s *sSysResource) Create(ctx context.Context, in *systemdto.ResourceCreateI
 	// 插入数据
 	_, err = dao.SysResources.Ctx(ctx).Data(resource).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建资源失败")
+		return errs.Wrap(ierrs.ErrSysResourceCreateFailed, err)
 	}
 
 	return nil
@@ -176,10 +180,10 @@ func (s *sSysResource) Update(ctx context.Context, in *systemdto.ResourceUpdateI
 	var oldResource *entity.SysResources
 	err := dao.SysResources.Ctx(ctx).WherePri(in.Id).Scan(&oldResource)
 	if err != nil {
-		return gerror.Wrap(err, "检查资源失败")
+		return errs.Wrap(ierrs.ErrSysResourceCheckFailed, err)
 	}
 	if oldResource == nil {
-		return gerror.New("资源不存在")
+		return errs.New(ierrs.ErrSysResourceNotFound)
 	}
 
 	return dao.SysResources.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -190,10 +194,10 @@ func (s *sSysResource) Update(ctx context.Context, in *systemdto.ResourceUpdateI
 				WhereNot(dao.SysResources.Columns().Id, in.Id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查权限码失败")
+				return errs.Wrap(ierrs.ErrSysResourceCodeCheckFailed, err)
 			}
 			if exists {
-				return gerror.New("权限码已存在")
+				return errs.New(ierrs.ErrSysResourceCodeExists)
 			}
 
 			// 如果修改了权限码，需要同步更新角色资源关联表
@@ -202,20 +206,23 @@ func (s *sSysResource) Update(ctx context.Context, in *systemdto.ResourceUpdateI
 				Where(dao.SysRoleResource.Columns().ResourceCode, oldResource.Code).
 				Update()
 			if err != nil {
-				return gerror.Wrap(err, "同步角色资源关联失败")
+				return errs.Wrap(ierrs.ErrSysResourceRoleRelationSyncFailed, err)
 			}
 		}
 
 		// 更新资源
 		_, err := dao.SysResources.Ctx(ctx).TX(tx).Data(in).WherePri(in.Id).OmitNil().Update()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysResourceUpdateFailed, err)
+		}
+		return nil
 	})
 }
 
 // Delete 删除资源
 func (s *sSysResource) Delete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的资源")
+		return errs.New(ierrs.ErrSysResourceDeleteSelectionReq)
 	}
 
 	return dao.SysResources.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -226,7 +233,7 @@ func (s *sSysResource) Delete(ctx context.Context, ids []string) error {
 			WhereIn(dao.SysResources.Columns().Id, ids).
 			Scan(&resources)
 		if err != nil {
-			return gerror.Wrap(err, "查询资源失败")
+			return errs.Wrap(ierrs.ErrSysResourceQueryFailed, err)
 		}
 
 		// 提取权限码列表
@@ -241,14 +248,14 @@ func (s *sSysResource) Delete(ctx context.Context, ids []string) error {
 				WhereIn(dao.SysRoleResource.Columns().ResourceCode, codes).
 				Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除角色资源关联失败")
+				return errs.Wrap(ierrs.ErrSysResourceRoleRelationDeleteFailed, err)
 			}
 		}
 
 		// 删除资源
 		_, err = dao.SysResources.Ctx(ctx).TX(tx).WhereIn(dao.SysResources.Columns().Id, ids).Delete()
 		if err != nil {
-			return gerror.Wrap(err, "删除资源失败")
+			return errs.Wrap(ierrs.ErrSysResourceDeleteFailed, err)
 		}
 
 		return nil
@@ -261,22 +268,10 @@ func (s *sSysResource) Status(ctx context.Context, in *systemdto.ResourceStatusI
 		Data(dao.SysResources.Columns().Status, in.Status).
 		WherePri(in.Id).
 		Update()
-	return err
-}
-
-// Sync 同步资源（从路由自动收集）
-func (s *sSysResource) Sync(ctx context.Context, in *systemdto.ResourceSyncInp) (addedCount, updateCount int, err error) {
-	// TODO: 实现从路由自动收集资源的逻辑
-	// 这里需要遍历 GoFrame 的路由表，提取所有带有 perm 标签的接口
-	// 然后与数据库中的资源进行对比，新增或更新
-
-	// 示例实现框架：
-	// 1. 获取所有路由信息（需要访问 ghttp.Server 的路由表）
-	// 2. 解析路由的 Meta 信息，提取 perm 标签
-	// 3. 构建资源列表
-	// 4. 与数据库对比，执行新增或更新操作
-
-	return 0, 0, gerror.New("资源同步功能待实现")
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysResourceStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // GetResourceGroup 获取资源分组列表
@@ -288,7 +283,7 @@ func (s *sSysResource) GetResourceGroup(ctx context.Context) ([]*systemdto.Resou
 		Order(dao.SysResources.Columns().Module + " ASC," + dao.SysResources.Columns().Resource + " ASC," + dao.SysResources.Columns().Action + " ASC").
 		Scan(&resources)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询资源失败")
+		return nil, errs.Wrap(ierrs.ErrSysResourceQueryFailed, err)
 	}
 
 	// 按模块分组
@@ -323,10 +318,10 @@ func (s *sSysResource) CheckCode(ctx context.Context, in *systemdto.ResourceChec
 
 	exists, err := mod.Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查权限码失败")
+		return errs.Wrap(ierrs.ErrSysResourceCodeCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("权限码已存在")
+		return errs.New(ierrs.ErrSysResourceCodeExists)
 	}
 
 	return nil

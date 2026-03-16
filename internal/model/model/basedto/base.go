@@ -12,12 +12,12 @@ type StatusInp struct {
 
 // ID请求
 type IdInp struct {
-	Id any `json:"id" dc:"ID" v:"required#ID不能为空"`
+	Id any `json:"id" p:"id" dc:"ID" v:"required#validation.id.required"`
 }
 
 // IDs请求
 type IdsInp struct {
-	Ids []any `json:"ids" dc:"ID列表" v:"required#ID列表不能为空"`
+	Ids []any `json:"ids" dc:"ID列表" v:"required#validation.ids.required"`
 }
 
 // 创建时间范围

@@ -3,8 +3,9 @@ package authdto
 import (
 	"context"
 	"iTi-FrameGo/utility/crypto"
+	"iTi-FrameGo/utility/errs"
 
-	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
 )
 
@@ -13,13 +14,13 @@ type PasswordLoginInp struct {
 	Username string `json:"username" dc:"用户名"`
 	Phone    string `json:"phone" dc:"手机号码"`
 	Email    string `json:"email" dc:"邮箱"`
-	Password string `json:"password" v:"required#密码必填" dc:"密码"`
-	Device   string `json:"device" v:"required#设备必填" dc:"登录设备类型"`
+	Password string `json:"password" v:"required#validation.password.required" dc:"密码"`
+	Device   string `json:"device" v:"required#validation.device.required" dc:"登录设备类型"`
 }
 
 func (in *PasswordLoginInp) Filter(ctx context.Context) (err error) {
 	if in.Username == "" && in.Phone == "" && in.Email == "" {
-		err = gerror.New("至少需要提供一种登录主体（用户名、手机号、邮箱）")
+		err = errs.New(errs.Code(gcode.CodeBusinessValidationFailed.Code(), "auth.login.subject.required"))
 	}
 	return
 }
@@ -28,13 +29,13 @@ func (in *PasswordLoginInp) Filter(ctx context.Context) (err error) {
 type CodeLoginInp struct {
 	Phone  string `json:"phone" dc:"手机号"`
 	Email  string `json:"email" dc:"邮箱"`
-	Code   string `json:"code" v:"required#验证码必填" dc:"验证码"`
-	Device string `json:"device" v:"required#设备必填" dc:"登录设备类型"`
+	Code   string `json:"code" v:"required#validation.code.required" dc:"验证码"`
+	Device string `json:"device" v:"required#validation.device.required" dc:"登录设备类型"`
 }
 
 func (in *CodeLoginInp) Filter(ctx context.Context) (err error) {
 	if in.Phone == "" && in.Email == "" {
-		err = gerror.New("至少需要提供一种登录主体（手机号、邮箱）")
+		err = errs.New(errs.Code(gcode.CodeBusinessValidationFailed.Code(), "auth.code_login.subject.required"))
 	}
 	return
 }
@@ -51,33 +52,37 @@ type RegisterInp struct {
 
 func (in *RegisterInp) Filter(ctx context.Context) (err error) {
 	if in.Username == "" && in.Phone == "" && in.Email == "" {
-		err = gerror.New("至少需要提供一种注册主体（用户名、手机号、邮箱）")
+		err = errs.New(errs.Code(gcode.CodeBusinessValidationFailed.Code(), "auth.register.subject.required"))
 		return
 	}
 
 	if in.Password == "" && in.Code == "" {
-		err = gerror.New("密码或验证码不能同时为空")
+		err = errs.New(errs.Code(gcode.CodeBusinessValidationFailed.Code(), "auth.register.credential.required"))
 		return
 	}
 
 	if in.Code != "" && in.Phone == "" && in.Email == "" {
-		err = gerror.New("验证码注册时，必须提供手机号或邮箱")
+		err = errs.New(errs.Code(gcode.CodeBusinessValidationFailed.Code(), "auth.register.code.subject.required"))
 		return
 	}
 
 	if in.Password != "" {
-		// 解密密码
 		password, err2 := crypto.DecryptText(in.Password)
 		if err2 != nil {
 			return err2
 		}
 
-		if err = g.Validator().Data(password).Rules("password").Messages("密码长度在6~18之间").Run(ctx); err != nil {
+		if err = g.Validator().Data(password).Rules("password").Messages("auth.password.rule.invalid").Run(ctx); err != nil {
 			return
 		}
 		in.Password = password
 	}
 	return
+}
+
+// 刷新Token
+type RefreshTokenInp struct {
+	RefreshToken string `json:"refreshToken" v:"required#validation.refresh_token.required" dc:"刷新凭证"`
 }
 
 // 统一Token模型
@@ -87,12 +92,14 @@ type TokenModel struct {
 
 // SaToken风格 登录模型
 type SaTokenModel struct {
-	Token     string `json:"token" dc:"访问凭证"`
-	TokenName string `json:"tokenName" dc:"凭证名称"`
-	AutoRenew bool   `json:"autoRenew" dc:"是否自动续签"`
-	ExpiresIn int64  `json:"expiresIn" dc:"访问凭证过期时间(s)"`
-	UserType  string `json:"userType" dc:"账号类型，多账号体系"`
-	Device    string `json:"device" dc:"登录设备类型"`
+	Token            string `json:"token" dc:"访问凭证"`
+	TokenName        string `json:"tokenName" dc:"凭证名称"`
+	AutoRenew        bool   `json:"autoRenew" dc:"是否自动续签"`
+	ExpiresIn        int64  `json:"expiresIn" dc:"访问凭证过期时间(s)"`
+	UserType         string `json:"userType" dc:"账号类型，多账号体系"`
+	Device           string `json:"device" dc:"登录设备类型"`
+	RefreshToken     string `json:"refreshToken,omitempty" dc:"刷新凭证"`
+	RefreshExpiresIn int64  `json:"refreshExpiresIn,omitempty" dc:"刷新凭证过期时间(s)"`
 }
 
 // JWT风格 登录模型

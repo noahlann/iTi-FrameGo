@@ -26,8 +26,19 @@ type CodeLoginRes struct {
 	*authdto.TokenModel
 }
 
+type RegisterReq struct {
+	g.Meta `path:"/register" tags:"Auth" method:"post" summary:"用户注册"`
+	*authdto.RegisterInp
+}
+
+type RegisterRes struct {
+	g.Meta `mime:"application/json"`
+	*authdto.TokenModel
+}
+
 type RefreshTokenReq struct {
 	g.Meta `path:"/refresh" tags:"Auth" method:"post" summary:"刷新Token"`
+	*authdto.RefreshTokenInp
 }
 
 type RefreshTokenRes struct {

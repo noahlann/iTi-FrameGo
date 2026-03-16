@@ -10,7 +10,7 @@ import (
 // ========== 登录日志列表 ==========
 
 type LoginLogListReq struct {
-	g.Meta `path:"/login/list" method:"get" tags:"Sys-LoginLog" perm:"system.loginlog.list" summary:"查询登录日志列表"`
+	g.Meta `path:"/log/login/list" method:"get" tags:"Sys-LoginLog" perm:"system.loginlog.list" summary:"查询登录日志列表"`
 	*systemdto.LoginLogQueryInp
 }
 
@@ -22,7 +22,7 @@ type LoginLogListRes struct {
 // ========== 登录日志分页 ==========
 
 type LoginLogPageReq struct {
-	g.Meta `path:"/login/page" method:"get" tags:"Sys-LoginLog" perm:"system.loginlog.list" summary:"分页查询登录日志列表"`
+	g.Meta `path:"/log/login/page" method:"get" tags:"Sys-LoginLog" perm:"system.loginlog.list" summary:"分页查询登录日志列表"`
 	*systemdto.LoginLogQueryInp
 }
 
@@ -35,7 +35,7 @@ type LoginLogPageRes struct {
 // ========== 删除登录日志 ==========
 
 type LoginLogDeleteReq struct {
-	g.Meta `path:"/login" method:"delete" tags:"Sys-LoginLog" perm:"system.loginlog.delete" summary:"删除登录日志"`
+	g.Meta `path:"/log/login" method:"delete" tags:"Sys-LoginLog" perm:"system.loginlog.delete" summary:"删除登录日志"`
 	*basedto.IdsInp
 }
 
@@ -46,7 +46,7 @@ type LoginLogDeleteRes struct {
 // ========== 导出登录日志 ==========
 
 type LoginLogExportReq struct {
-	g.Meta `path:"/login/export" method:"post" tags:"Sys-LoginLog" perm:"system.loginlog.export" summary:"导出登录日志"`
+	g.Meta `path:"/log/login/export" method:"post" tags:"Sys-LoginLog" perm:"system.loginlog.export" summary:"导出登录日志"`
 	*systemdto.LoginLogQueryInp
 }
 

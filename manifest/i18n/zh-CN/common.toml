@@ -1,3 +1,16 @@
 # 通用错误消息
 
-"common.sendsms.err" = "短信发送失败"
+"generic.create.failed" = "%s创建失败"
+"generic.update.failed" = "%s更新失败"
+"generic.delete.failed" = "%s删除失败"
+"generic.validation.failed" = "%s参数验证失败"
+"generic.parameter.required" = "%s不能为空"
+"generic.operation.failed" = "%s操作失败"
+"generic.query.failed" = "%s查询失败"
+"generic.convert.failed" = "%s转换失败"
+"generic.configuration.error" = "%s配置异常"
+"generic.write.failed" = "%s写入失败"
+
+"common.blacklist.blocked" = "请求异常，已被封禁，如有疑问请联系管理员！"
+"common.error.db" = "数据库错误"
+"common.error.internal" = "系统错误，请稍后重试"

@@ -1,0 +1,15 @@
+# Common messages
+
+"generic.create.failed" = "Failed to create %s"
+"generic.update.failed" = "Failed to update %s"
+"generic.delete.failed" = "Failed to delete %s"
+"generic.validation.failed" = "Parameter validation failed: %s"
+"generic.parameter.required" = "%s is required"
+"generic.operation.failed" = "Operation failed: %s"
+"generic.query.failed" = "Failed to query %s"
+"generic.convert.failed" = "Failed to convert %s"
+"generic.configuration.error" = "Configuration error: %s"
+"generic.write.failed" = "Failed to write %s"
+"common.blacklist.blocked" = "Request blocked. Contact the administrator if you have any questions"
+"common.error.db" = "Database error"
+"common.error.internal" = "System error, please try again later"

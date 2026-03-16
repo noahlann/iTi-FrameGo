@@ -1,0 +1,12 @@
+# System user-attribute error messages
+
+"sys.user_attribute.exists" = "User attribute already exists"
+"sys.user_attribute.notfound" = "User attribute does not exist"
+"sys.user_attribute.list.query.failed" = "Failed to query user-attribute list"
+"sys.user_attribute.check.failed" = "Failed to check user attribute"
+"sys.user_attribute.convert.failed" = "Failed to convert user-attribute data"
+"sys.user_attribute.create.failed" = "Failed to create user attribute"
+"sys.user_attribute.update.failed" = "Failed to update user attribute"
+"sys.user_attribute.delete.failed" = "Failed to delete user attribute"
+"sys.user_attribute.query.failed" = "Failed to query user attributes"
+"sys.user_attribute.group.query.failed" = "Failed to query user-attribute groups"

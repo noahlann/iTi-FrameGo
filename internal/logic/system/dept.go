@@ -4,15 +4,16 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/tree"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/guid"
 )
@@ -71,6 +72,9 @@ func (s *sSysDept) ListOrPage(ctx context.Context, in *systemdto.DeptQueryInp) (
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysDeptQueryFailed, err)
+	}
 
 	return
 }
@@ -80,10 +84,10 @@ func (s *sSysDept) Detail(ctx context.Context, id string) (res *systemdto.DeptDe
 	var dept *entity.SysDept
 	err = dao.SysDept.Ctx(ctx).WherePri(id).Scan(&dept)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询部门失败")
+		return nil, errs.Wrap(ierrs.ErrSysDeptQueryFailed, err)
 	}
 	if dept == nil {
-		return nil, gerror.New("部门不存在")
+		return nil, errs.New(ierrs.ErrSysDeptNotFound)
 	}
 
 	res = &systemdto.DeptDetailModel{
@@ -124,10 +128,10 @@ func (s *sSysDept) Create(ctx context.Context, in *systemdto.DeptCreateInp) erro
 	if pid != "" {
 		exists, err := dao.SysDept.Ctx(ctx).WherePri(pid).Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查父部门失败")
+			return errs.Wrap(ierrs.ErrSysDeptParentCheckFailed, err)
 		}
 		if !exists {
-			return gerror.New("父部门不存在")
+			return errs.New(ierrs.ErrSysDeptParentNotFound)
 		}
 	}
 
@@ -137,10 +141,10 @@ func (s *sSysDept) Create(ctx context.Context, in *systemdto.DeptCreateInp) erro
 		Where(dao.SysDept.Columns().Name, in.Name).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查部门名称失败")
+		return errs.Wrap(ierrs.ErrSysDeptNameCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("同一父部门下已存在相同名称的部门")
+		return errs.New(ierrs.ErrSysDeptNameExists)
 	}
 
 	// 构建部门数据
@@ -161,7 +165,7 @@ func (s *sSysDept) Create(ctx context.Context, in *systemdto.DeptCreateInp) erro
 	// 插入数据
 	_, err = dao.SysDept.Ctx(ctx).Data(dept).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建部门失败")
+		return errs.Wrap(ierrs.ErrSysDeptCreateFailed, err)
 	}
 
 	return nil
@@ -172,10 +176,10 @@ func (s *sSysDept) Update(ctx context.Context, in *systemdto.DeptUpdateInp) erro
 	// 检查部门是否存在
 	exists, err := dao.SysDept.Ctx(ctx).WherePri(in.Id).Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查部门失败")
+		return errs.Wrap(ierrs.ErrSysDeptCheckFailed, err)
 	}
 	if !exists {
-		return gerror.New("部门不存在")
+		return errs.New(ierrs.ErrSysDeptNotFound)
 	}
 
 	return dao.SysDept.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -186,25 +190,25 @@ func (s *sSysDept) Update(ctx context.Context, in *systemdto.DeptUpdateInp) erro
 			// 检查是否将部门移动到自己或子部门下（循环引用）
 			if newPid != "" {
 				if newPid == in.Id {
-					return gerror.New("不能将部门移动到自己下面")
+					return errs.New(ierrs.ErrSysDeptMoveSelf)
 				}
 
 				// 检查新父部门是否是当前部门的子孙部门
 				isDescendant, err := s.isDescendant(ctx, in.Id, newPid)
 				if err != nil {
-					return err
+					return errs.Wrap(ierrs.ErrSysDeptCheckFailed, err)
 				}
 				if isDescendant {
-					return gerror.New("不能将部门移动到其子部门下")
+					return errs.New(ierrs.ErrSysDeptMoveDescendant)
 				}
 
 				// 检查新父部门是否存在
 				exists, err := dao.SysDept.Ctx(ctx).WherePri(newPid).Exist()
 				if err != nil {
-					return gerror.Wrap(err, "检查父部门失败")
+					return errs.Wrap(ierrs.ErrSysDeptParentCheckFailed, err)
 				}
 				if !exists {
-					return gerror.New("父部门不存在")
+					return errs.New(ierrs.ErrSysDeptParentNotFound)
 				}
 			}
 		}
@@ -219,7 +223,7 @@ func (s *sSysDept) Update(ctx context.Context, in *systemdto.DeptUpdateInp) erro
 				var dept *entity.SysDept
 				err := dao.SysDept.Ctx(ctx).Fields(dao.SysDept.Columns().Pid).WherePri(in.Id).Scan(&dept)
 				if err != nil {
-					return err
+					return errs.Wrap(ierrs.ErrSysDeptCheckFailed, err)
 				}
 				pid = dept.Pid
 			}
@@ -230,23 +234,26 @@ func (s *sSysDept) Update(ctx context.Context, in *systemdto.DeptUpdateInp) erro
 				WhereNot(dao.SysDept.Columns().Id, in.Id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查部门名称失败")
+				return errs.Wrap(ierrs.ErrSysDeptNameCheckFailed, err)
 			}
 			if exists {
-				return gerror.New("同一父部门下已存在相同名称的部门")
+				return errs.New(ierrs.ErrSysDeptNameExists)
 			}
 		}
 
 		// 更新部门
 		_, err := dao.SysDept.Ctx(ctx).TX(tx).Data(in).WherePri(in.Id).OmitNil().Update()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysDeptUpdateFailed, err)
+		}
+		return nil
 	})
 }
 
 // Delete 删除部门
 func (s *sSysDept) Delete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的部门")
+		return errs.New(ierrs.ErrSysDeptDeleteSelectionReq)
 	}
 
 	return dao.SysDept.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -256,10 +263,10 @@ func (s *sSysDept) Delete(ctx context.Context, ids []string) error {
 				Where(dao.SysDept.Columns().Pid, id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查子部门失败")
+				return errs.Wrap(ierrs.ErrSysDeptChildrenCheckFailed, err)
 			}
 			if hasChildren {
-				return gerror.Newf("部门[%s]存在子部门，无法删除", id)
+				return errs.New(ierrs.ErrSysDeptChildrenExists)
 			}
 
 			// 检查是否有用户
@@ -267,16 +274,16 @@ func (s *sSysDept) Delete(ctx context.Context, ids []string) error {
 				Where(dao.SysUserDept.Columns().DeptId, id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查部门用户失败")
+				return errs.Wrap(ierrs.ErrSysDeptUsersCheckFailed, err)
 			}
 			if hasUsers {
-				return gerror.Newf("部门[%s]下存在用户，无法删除", id)
+				return errs.New(ierrs.ErrSysDeptUsersExists)
 			}
 
 			// 删除部门
 			_, err = dao.SysDept.Ctx(ctx).TX(tx).WherePri(id).Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除部门失败")
+				return errs.Wrap(ierrs.ErrSysDeptDeleteFailed, err)
 			}
 		}
 		return nil
@@ -295,7 +302,7 @@ func (s *sSysDept) GetDeptTree(ctx context.Context, pid string) ([]*systemdto.De
 	var depts []*entity.SysDept
 	err := mod.Order(dao.SysDept.Columns().Sort + " ASC").Scan(&depts)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询部门失败")
+		return nil, errs.Wrap(ierrs.ErrSysDeptQueryFailed, err)
 	}
 
 	// 构建树节点
@@ -363,7 +370,10 @@ func (s *sSysDept) Status(ctx context.Context, in *systemdto.DeptStatusInp) erro
 		Data(dao.SysDept.Columns().Status, in.Status).
 		WherePri(in.Id).
 		Update()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysDeptStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // isDescendant 检查 targetId 是否是 ancestorId 的子孙部门
@@ -371,7 +381,7 @@ func (s *sSysDept) isDescendant(ctx context.Context, ancestorId, targetId string
 	var dept *entity.SysDept
 	err := dao.SysDept.Ctx(ctx).WherePri(targetId).Scan(&dept)
 	if err != nil {
-		return false, err
+		return false, errs.Wrap(ierrs.ErrSysDeptDescendantCheckFailed, err)
 	}
 	if dept == nil {
 		return false, nil
@@ -386,7 +396,10 @@ func (s *sSysDept) isDescendant(ctx context.Context, ancestorId, targetId string
 
 		var parent *entity.SysDept
 		err = dao.SysDept.Ctx(ctx).Fields(dao.SysDept.Columns().Pid).WherePri(currentPid).Scan(&parent)
-		if err != nil || parent == nil {
+		if err != nil {
+			return false, errs.Wrap(ierrs.ErrSysDeptDescendantCheckFailed, err)
+		}
+		if parent == nil {
 			break
 		}
 		currentPid = parent.Pid

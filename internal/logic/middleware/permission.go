@@ -2,9 +2,9 @@ package middleware
 
 import (
 	"iTi-FrameGo/internal/consts"
-	"iTi-FrameGo/internal/global"
 	"iTi-FrameGo/internal/library/casbin"
 	"iTi-FrameGo/internal/library/response"
+	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model"
 	"slices"
@@ -28,7 +28,7 @@ const (
 // PermissionFilter 权限过滤中间件
 func (s *sMiddleware) PermissionFilter(r *ghttp.Request) {
 	ctx := r.GetCtx()
-	route := global.GetRequestRoute(r)
+	route := routemeta.GetRequestRoute(r)
 
 	permCode := ""
 	if route != nil {

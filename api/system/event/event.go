@@ -9,8 +9,8 @@ import (
 
 // 查询事件日志列表
 type ListReq struct {
-	g.Meta `path:"/list" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"查询事件日志列表"`
-	*systemdto.EventLogQueryInp
+	g.Meta `path:"/event/list" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"查询事件日志列表"`
+	systemdto.EventLogQueryInp
 }
 
 type ListRes struct {
@@ -20,8 +20,8 @@ type ListRes struct {
 
 // 分页查询事件日志
 type PageReq struct {
-	g.Meta `path:"/page" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"分页查询事件日志"`
-	*systemdto.EventLogQueryInp
+	g.Meta `path:"/event/page" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"分页查询事件日志"`
+	systemdto.EventLogQueryInp
 }
 
 type PageRes struct {
@@ -32,8 +32,8 @@ type PageRes struct {
 
 // 查询事件日志详情
 type DetailReq struct {
-	g.Meta `path:"/{id}" method:"get" tags:"Sys-Event" perm:"system.event.info" summary:"查询事件日志详情"`
-	Id     string `json:"id" v:"required" dc:"事件日志ID"`
+	g.Meta `path:"/event/{id}" method:"get" tags:"Sys-Event" perm:"system.event.info" summary:"查询事件日志详情"`
+	Id     string `json:"id" p:"id" v:"required" dc:"事件日志ID"`
 }
 
 type DetailRes struct {
@@ -43,8 +43,8 @@ type DetailRes struct {
 
 // 查询事件处理日志列表
 type HandleListReq struct {
-	g.Meta `path:"/handle/list" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"查询事件处理日志列表"`
-	*systemdto.EventHandleLogQueryInp
+	g.Meta `path:"/event/handle/list" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"查询事件处理日志列表"`
+	systemdto.EventHandleLogQueryInp
 }
 
 type HandleListRes struct {
@@ -54,8 +54,8 @@ type HandleListRes struct {
 
 // 分页查询事件处理日志
 type HandlePageReq struct {
-	g.Meta `path:"/handle/page" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"分页查询事件处理日志"`
-	*systemdto.EventHandleLogQueryInp
+	g.Meta `path:"/event/handle/page" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"分页查询事件处理日志"`
+	systemdto.EventHandleLogQueryInp
 }
 
 type HandlePageRes struct {
@@ -66,8 +66,8 @@ type HandlePageRes struct {
 
 // 统计事件日志
 type StatsReq struct {
-	g.Meta `path:"/stats" method:"get" tags:"Sys-Event" perm:"system.event.stats" summary:"统计事件日志"`
-	*systemdto.EventLogStatsInp
+	g.Meta `path:"/event/stats" method:"get" tags:"Sys-Event" perm:"system.event.stats" summary:"统计事件日志"`
+	systemdto.EventLogStatsInp
 }
 
 type StatsRes struct {
@@ -77,7 +77,7 @@ type StatsRes struct {
 
 // 重试失败的事件
 type RetryReq struct {
-	g.Meta      `path:"/retry" method:"post" tags:"Sys-Event" perm:"system.event.retry" summary:"重试失败的事件"`
+	g.Meta      `path:"/event/retry" method:"post" tags:"Sys-Event" perm:"system.event.retry" summary:"重试失败的事件"`
 	EventId     string `json:"eventId" v:"required" dc:"事件日志ID"`
 	HandlerName string `json:"handlerName" dc:"处理器名称（为空则重试所有失败的处理器）"`
 }
@@ -90,7 +90,7 @@ type RetryRes struct {
 
 // 批量重试失败的事件
 type BatchRetryReq struct {
-	g.Meta   `path:"/batch-retry" method:"post" tags:"Sys-Event" perm:"system.event.retry" summary:"批量重试失败的事件"`
+	g.Meta   `path:"/event/batch-retry" method:"post" tags:"Sys-Event" perm:"system.event.retry" summary:"批量重试失败的事件"`
 	EventIds []string `json:"eventIds" v:"required" dc:"事件日志ID列表"`
 }
 
@@ -103,7 +103,7 @@ type BatchRetryRes struct {
 
 // 获取事件总线监控指标
 type MetricsReq struct {
-	g.Meta `path:"/metrics" method:"get" tags:"Sys-Event" perm:"system.event.metrics" summary:"获取事件总线监控指标"`
+	g.Meta `path:"/event/metrics" method:"get" tags:"Sys-Event" perm:"system.event.metrics" summary:"获取事件总线监控指标"`
 }
 
 type MetricsRes struct {
@@ -113,7 +113,7 @@ type MetricsRes struct {
 
 // 获取所有已注册的事件
 type RegisteredEventsReq struct {
-	g.Meta `path:"/registered" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"获取所有已注册的事件"`
+	g.Meta `path:"/event/registered" method:"get" tags:"Sys-Event" perm:"system.event.list" summary:"获取所有已注册的事件"`
 }
 
 type RegisteredEventsRes struct {
@@ -123,8 +123,8 @@ type RegisteredEventsRes struct {
 
 // 删除事件日志
 type DeleteReq struct {
-	g.Meta `path:"/" method:"delete" tags:"Sys-Event" perm:"system.event.delete" summary:"删除事件日志"`
-	*basedto.IdsInp
+	g.Meta `path:"/event" method:"delete" tags:"Sys-Event" perm:"system.event.delete" summary:"删除事件日志"`
+	basedto.IdsInp
 }
 
 type DeleteRes struct {

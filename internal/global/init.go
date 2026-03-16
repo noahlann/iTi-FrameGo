@@ -36,9 +36,8 @@ func Init(ctx context.Context) {
 	// 初始化 token
 	token.InitToken(ctx)
 
-	// 初始化存储驱动（从配置读取驱动类型）
-	driverName := g.Cfg().MustGet(ctx, "storage.drive", "local").String()
-	storager.SetDefaultDriver(ctx, driverName)
+	// 初始化 Storager
+	storager.Init(ctx)
 
 	fmt.Printf("欢迎使用iTi-FrameGo！\r\n当前运行环境：%v, 运行根路径为：%v \r\n版本：%v, gf版本：%v \n", runtime.GOOS, gfile.Pwd(), "v1.0.0", gf.VERSION)
 }

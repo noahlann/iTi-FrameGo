@@ -38,11 +38,12 @@ type EmailConfig struct {
 // StorageConfig 存储配置
 type StorageConfig struct {
 	// 通用配置
-	Drive     string `json:"storageDrive" d:"local"`
-	FileSize  int64  `json:"storageFileSize" d:"10485760"` // 10MB
-	FileType  string `json:"storageFileType" d:"*"`
-	ImageSize int64  `json:"storageImageSize" d:"5242880"` // 5MB
-	ImageType string `json:"storageImageType" d:"jpg,jpeg,png,gif,webp"`
+	Drive             string `json:"storageDrive" d:"local"`
+	FileSize          int64  `json:"storageFileSize" d:"10485760"` // 10MB
+	FileType          string `json:"storageFileType" d:"*"`
+	ImageSize         int64  `json:"storageImageSize" d:"5242880"` // 5MB
+	ImageType         string `json:"storageImageType" d:"jpg,jpeg,png,gif,webp"`
+	MultipartStrategy string `json:"storageMultipartStrategy" d:"auto"` // 全局分片策略: auto/native/local_spool
 
 	// 本地存储配置
 	LocalPath         string `json:"storageLocalPath" d:"storage/uploads"`               // 本地存储路径
@@ -57,12 +58,14 @@ type StorageConfig struct {
 	UCloudPath       string `json:"storageUCloudPath"`
 	UCloudPrivateKey string `json:"storageUCloudPrivateKey"`
 	UCloudPublicKey  string `json:"storageUCloudPublicKey"`
+	UCloudMultipart  string `json:"storageUCloudMultipartStrategy"` // 分片策略覆盖: native/local_spool，空则走全局
 
 	// 腾讯云COS配置
 	CosSecretId  string `json:"storageCosSecretId"`
 	CosSecretKey string `json:"storageCosSecretKey"`
 	CosBucketURL string `json:"storageCosBucketURL"`
 	CosPath      string `json:"storageCosPath"`
+	CosMultipart string `json:"storageCosMultipartStrategy"` // 分片策略覆盖: native/local_spool，空则走全局
 
 	// 阿里云OSS配置
 	OssSecretId  string `json:"storageOssSecretId"`
@@ -71,6 +74,7 @@ type StorageConfig struct {
 	OssBucketURL string `json:"storageOssBucketURL"`
 	OssPath      string `json:"storageOssPath"`
 	OssBucket    string `json:"storageOssBucket"`
+	OssMultipart string `json:"storageOssMultipartStrategy"` // 分片策略覆盖: native/local_spool，空则走全局
 
 	// 七牛云对象存储配置
 	QiNiuAccessKey string `json:"storageQiNiuAccessKey"`
@@ -78,6 +82,7 @@ type StorageConfig struct {
 	QiNiuDomain    string `json:"storageQiNiuDomain"`
 	QiNiuPath      string `json:"storageQiNiuPath"`
 	QiNiuBucket    string `json:"storageQiNiuBucket"`
+	QiNiuMultipart string `json:"storageQiNiuMultipartStrategy"` // 分片策略覆盖: native/local_spool，空则走全局
 
 	// MinIO配置
 	MinioAccessKey string `json:"storageMinioAccessKey"`
@@ -87,6 +92,15 @@ type StorageConfig struct {
 	MinioPath      string `json:"storageMinioPath"`
 	MinioBucket    string `json:"storageMinioBucket"`
 	MinioDomain    string `json:"storageMinioDomain"`
+	MinioMultipart string `json:"storageMinioMultipartStrategy"` // 分片策略覆盖: native/local_spool，空则走全局
+}
+
+// NosConfig NOS配置
+type NosConfig struct {
+	GuestOwnerId       string `json:"nosGuestOwnerId" d:"guest"`             // 游客owner_id
+	UploadConflictPolicy string `json:"nosUploadConflictPolicy" d:"overwrite"` // 冲突策略 overwrite/reject/rename
+	UploadSameContentPolicy string `json:"nosUploadSameContentPolicy" d:"noop"` // 同内容策略 noop/revision
+	NormalizeVirtualPath bool   `json:"nosNormalizeVirtualPath" d:"true"`       // 是否标准化虚拟路径
 }
 
 // GeoConfig 地理配置

@@ -4,14 +4,15 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -24,7 +25,9 @@ func NewSysEventLog() *sSysEventLog {
 }
 
 func init() {
-	service.RegisterSysEventLog(NewSysEventLog())
+	eventLogService := NewSysEventLog()
+	service.RegisterSysEventLog(eventLogService)
+	event.RegisterLogWriter(eventLogService)
 }
 
 // ListOrPage 查询事件日志列表
@@ -74,6 +77,9 @@ func (s *sSysEventLog) ListOrPage(ctx context.Context, in *systemdto.EventLogQue
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("事件日志"), err)
+	}
 
 	return
 }
@@ -83,11 +89,11 @@ func (s *sSysEventLog) Detail(ctx context.Context, id string) (*systemdto.EventL
 	var eventLog *entity.SysEventLog
 	err := dao.SysEventLog.Ctx(ctx).WherePri(id).Scan(&eventLog)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("事件日志"), err)
 	}
 
 	if eventLog == nil {
-		return nil, gerror.New("事件日志不存在")
+		return nil, errs.New(ierrs.ErrSysEventLogNotFound)
 	}
 
 	// 查询处理日志
@@ -140,6 +146,9 @@ func (s *sSysEventLog) HandleListOrPage(ctx context.Context, in *systemdto.Event
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("事件处理日志"), err)
+	}
 
 	return
 }
@@ -178,7 +187,7 @@ func (s *sSysEventLog) Stats(ctx context.Context, in *systemdto.EventLogStatsInp
 	).Group(groupField).Scan(&results)
 
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("事件统计"), err)
 	}
 
 	// 计算成功率
@@ -213,7 +222,7 @@ func (s *sSysEventLog) statsGroupByHandler(ctx context.Context, in *systemdto.Ev
 	).Group(cols.HandlerName).Scan(&results)
 
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("事件统计"), err)
 	}
 
 	// 计算成功率
@@ -235,11 +244,11 @@ func (s *sSysEventLog) Retry(ctx context.Context, eventId string, handlerName st
 	var eventLog *entity.SysEventLog
 	err := dao.SysEventLog.Ctx(ctx).WherePri(eventId).Scan(&eventLog)
 	if err != nil {
-		return false, "", err
+		return false, "", errs.Wrap(ierrs.GenericQueryFailed("事件日志"), err)
 	}
 
 	if eventLog == nil {
-		return false, "事件日志不存在", gerror.New("事件日志不存在")
+		return false, "", errs.New(ierrs.ErrSysEventLogNotFound)
 	}
 
 	// 查询失败的处理器
@@ -255,11 +264,11 @@ func (s *sSysEventLog) Retry(ctx context.Context, eventId string, handlerName st
 	var failedHandlers []*entity.SysEventHandleLog
 	err = handleMod.Scan(&failedHandlers)
 	if err != nil {
-		return false, "", err
+		return false, "", errs.Wrap(ierrs.GenericQueryFailed("事件处理日志"), err)
 	}
 
 	if len(failedHandlers) == 0 {
-		return false, "没有失败的处理器需要重试", nil
+		return false, g.I18n().T(ctx, "sys.event.retry.none_failed_handlers"), nil
 	}
 
 	// 重新构建事件
@@ -302,7 +311,7 @@ func (s *sSysEventLog) Retry(ctx context.Context, eventId string, handlerName st
 		}
 
 		if handlerConfig == nil {
-			messages = append(messages, "处理器 "+failedHandler.HandlerName+" 未注册")
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.handler.unregistered", failedHandler.HandlerName))
 			failCount++
 			continue
 		}
@@ -310,10 +319,10 @@ func (s *sSysEventLog) Retry(ctx context.Context, eventId string, handlerName st
 		// 执行处理器
 		err := handlerConfig.Handler(ctx, evt)
 		if err != nil {
-			messages = append(messages, "处理器 "+failedHandler.HandlerName+" 重试失败: "+err.Error())
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.handler.failed", failedHandler.HandlerName, err.Error()))
 			failCount++
 		} else {
-			messages = append(messages, "处理器 "+failedHandler.HandlerName+" 重试成功")
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.handler.success", failedHandler.HandlerName))
 			successCount++
 
 			// 更新处理日志状态
@@ -337,7 +346,7 @@ func (s *sSysEventLog) Retry(ctx context.Context, eventId string, handlerName st
 			}).Update()
 	}
 
-	message := gconv.String(successCount) + " 个处理器重试成功，" + gconv.String(failCount) + " 个失败"
+	message := g.I18n().Tf(ctx, "sys.event.retry.summary", successCount, failCount)
 	return failCount == 0, message, nil
 }
 
@@ -346,13 +355,13 @@ func (s *sSysEventLog) BatchRetry(ctx context.Context, eventIds []string) (succe
 	for _, eventId := range eventIds {
 		success, message, retryErr := s.Retry(ctx, eventId, "")
 		if retryErr != nil {
-			messages = append(messages, "事件 "+eventId+" 重试失败: "+retryErr.Error())
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.event.failed", eventId, retryErr.Error()))
 			failCount++
 		} else if success {
-			messages = append(messages, "事件 "+eventId+" 重试成功")
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.event.success", eventId))
 			successCount++
 		} else {
-			messages = append(messages, "事件 "+eventId+": "+message)
+			messages = append(messages, g.I18n().Tf(ctx, "sys.event.retry.event.result", eventId, message))
 			failCount++
 		}
 	}
@@ -463,7 +472,7 @@ func (s *sSysEventLog) Delete(ctx context.Context, ids []string) error {
 			WhereIn(dao.SysEventHandleLog.Columns().EventLogId, ids).
 			Delete()
 		if err != nil {
-			return gerror.Wrap(err, "删除事件处理日志失败")
+			return errs.Wrap(ierrs.GenericDeleteFailed("事件处理日志"), err)
 		}
 
 		// 删除事件日志
@@ -471,7 +480,7 @@ func (s *sSysEventLog) Delete(ctx context.Context, ids []string) error {
 			WhereIn(dao.SysEventLog.Columns().Id, ids).
 			Delete()
 		if err != nil {
-			return gerror.Wrap(err, "删除事件日志失败")
+			return errs.Wrap(ierrs.GenericDeleteFailed("事件日志"), err)
 		}
 
 		return nil
@@ -496,7 +505,7 @@ func (s *sSysEventLog) Clean(ctx context.Context, retentionDays int) error {
 		Scan(&expiredIds)
 
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericQueryFailed("事件日志"), err)
 	}
 
 	if len(expiredIds) == 0 {
@@ -507,7 +516,7 @@ func (s *sSysEventLog) Clean(ctx context.Context, retentionDays int) error {
 	// 删除过期数据
 	err = s.Delete(ctx, expiredIds)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.GenericDeleteFailed("事件日志"), err)
 	}
 
 	g.Log().Infof(ctx, "清理事件日志：删除 %d 条过期数据（保留%d天）", len(expiredIds), retentionDays)
@@ -517,13 +526,13 @@ func (s *sSysEventLog) Clean(ctx context.Context, retentionDays int) error {
 // WriteEventLog 写入事件日志（由事件日志记录器调用）
 func (s *sSysEventLog) WriteEventLog(ctx context.Context, log *entity.SysEventLog) error {
 	_, err := dao.SysEventLog.Ctx(ctx).Data(log).Insert()
-	return err
+	return errs.Wrap(ierrs.GenericWriteFailed("事件日志"), err)
 }
 
 // WriteEventHandleLog 写入事件处理日志（由事件日志记录器调用）
 func (s *sSysEventLog) WriteEventHandleLog(ctx context.Context, log *entity.SysEventHandleLog) error {
 	_, err := dao.SysEventHandleLog.Ctx(ctx).Data(log).Insert()
-	return err
+	return errs.Wrap(ierrs.GenericWriteFailed("事件处理日志"), err)
 }
 
 // BatchWriteEventHandleLogs 批量写入事件处理日志
@@ -532,5 +541,5 @@ func (s *sSysEventLog) BatchWriteEventHandleLogs(ctx context.Context, logs []*en
 		return nil
 	}
 	_, err := dao.SysEventHandleLog.Ctx(ctx).Data(logs).Insert()
-	return err
+	return errs.Wrap(ierrs.GenericWriteFailed("事件处理日志批量"), err)
 }

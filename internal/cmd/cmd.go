@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	libscheduler "iTi-FrameGo/internal/library/scheduler"
 	"iTi-FrameGo/utility/util"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -25,8 +26,9 @@ var (
 		Brief:       "start all server",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			g.Log().Debug(ctx, "正在启动...")
+			ensureSchedulerStarted(ctx)
 
-			var allServers = []*gcmd.Command{Http, Queue}
+			var allServers = []*gcmd.Command{Scheduler, Http, Queue}
 
 			for _, server := range allServers {
 				var cmd = server
@@ -49,7 +51,11 @@ var (
 )
 
 func init() {
-	if err := Main.AddCommand(All, Http, Queue); err != nil {
+	if err := Main.AddCommand(All, Http, Queue, Scheduler); err != nil {
 		panic(err)
 	}
+}
+
+func ensureSchedulerStarted(ctx context.Context) {
+	libscheduler.Init(ctx)
 }

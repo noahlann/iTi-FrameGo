@@ -12,11 +12,13 @@ import (
 	"iTi-FrameGo/utility/cfg"
 	"iTi-FrameGo/utility/types"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcache"
 	"github.com/gogf/gf/v2/util/gconv"
+	"github.com/gogf/gf/v2/util/guid"
 )
 
 var (
@@ -139,7 +141,7 @@ func Get[T any](ctx context.Context, group, key string, def ...T) (T, error) {
 	value, err := getFromDB(ctx, group, key)
 	if err != nil {
 		// 数据库也没有，返回默认值（不自动初始化）
-		if gerror.Code(err) == gcode.CodeNotFound {
+		if gerror.Code(err).Code() == gcode.CodeNotFound.Code() {
 			g.Log().Warningf(ctx, "[Config] 配置不存在: %s.%s，使用默认值", group, key)
 			return defaultValue, nil
 		}
@@ -177,12 +179,12 @@ func GetStruct[T any](ctx context.Context, group string) (T, error) {
 	configMap, err := getGroupFromDB(ctx, group)
 	if err != nil {
 		// 数据库也没有，尝试初始化默认值
-		if gerror.Code(err) == gcode.CodeNotFound {
+		if gerror.Code(err).Code() == gcode.CodeNotFound.Code() {
 			g.Log().Infof(ctx, "[Config] 配置分组 [%s] 不存在，尝试初始化...", group)
 			if err := initGroupConfig(ctx, group, &result); err == nil {
 				// 初始化成功，从数据库读取（不重复查询，直接使用初始化的值）
 				if err := cfg.FillStructDefaults(ctx, &result); err != nil {
-					return result, gerror.Wrapf(err, "填充默认值失败: %s", group)
+					return result, gerror.Wrapf(err, "填充默认配置失败：%s", group)
 				}
 				// 写入缓存
 				_ = cache.Set(ctx, cacheKey, result, 0)
@@ -197,7 +199,7 @@ func GetStruct[T any](ctx context.Context, group string) (T, error) {
 
 	// 3. 转换并填充默认值
 	if err := cfg.MergeWithDefaults(ctx, g.Map(configMap), &result); err != nil {
-		return result, gerror.Wrapf(err, "配置转换失败: %s", group)
+		return result, gerror.Wrapf(err, "配置转换失败：%s", group)
 	}
 
 	// 4. 写入缓存（永久缓存，无过期时间）
@@ -237,11 +239,11 @@ func FileGetStruct[T any](ctx context.Context, pattern string) (T, error) {
 
 	value := g.Cfg().MustGet(ctx, pattern)
 	if value.IsNil() {
-		return result, gerror.Newf("配置不存在: %s", pattern)
+		return result, gerror.NewCodef(gcode.CodeNotFound, "文件配置不存在：%s", pattern)
 	}
 
 	if err := value.Scan(&result); err != nil {
-		return result, gerror.Wrapf(err, "配置转换失败: %s", pattern)
+		return result, gerror.Wrapf(err, "文件配置转换失败：%s", pattern)
 	}
 
 	return result, nil
@@ -275,11 +277,11 @@ func getFromDB(ctx context.Context, group, key string) (any, error) {
 		Scan(&config)
 
 	if err != nil {
-		return nil, gerror.WrapCode(gcode.CodeDbOperationError, err, "查询配置失败")
+		return nil, gerror.Wrapf(err, "查询配置失败：%s.%s", group, key)
 	}
 
 	if config == nil {
-		return nil, gerror.NewCode(gcode.CodeNotFound, "配置不存在")
+		return nil, gerror.NewCodef(gcode.CodeNotFound, "配置不存在：%s.%s", group, key)
 	}
 
 	// 优先使用 value，其次 default_value
@@ -304,11 +306,11 @@ func getGroupFromDB(ctx context.Context, group string) (map[string]any, error) {
 		Scan(&configs)
 
 	if err != nil {
-		return nil, gerror.WrapCode(gcode.CodeDbOperationError, err, "查询配置分组失败")
+		return nil, gerror.Wrapf(err, "查询配置分组失败：%s", group)
 	}
 
 	if len(configs) == 0 {
-		return nil, gerror.NewCode(gcode.CodeNotFound, "配置分组不存在")
+		return nil, gerror.NewCodef(gcode.CodeNotFound, "配置分组不存在：%s", group)
 	}
 
 	result := make(map[string]any, len(configs))
@@ -327,38 +329,53 @@ func getGroupFromDB(ctx context.Context, group string) (map[string]any, error) {
 func initGroupConfig(ctx context.Context, group string, template any) error {
 	g.Log().Infof(ctx, "[Config] 配置分组 [%s] 不存在，开始自动初始化...", group)
 
-	// 从 struct tag 提取默认值
-	defaultMap, err := cfg.ExtractDefaultsFromStruct(ctx, template)
+	items, err := cfg.ExtractDefaultConfigItemsFromStruct(ctx, template)
 	if err != nil {
-		return gerror.Wrap(err, "提取默认值失败")
+		return gerror.Wrapf(err, "提取默认配置失败：%s", group)
 	}
 
-	if len(defaultMap) == 0 {
-		return gerror.New("没有可初始化的默认值")
+	if len(items) == 0 {
+		return gerror.Newf("没有可初始化的默认配置：%s", group)
 	}
 
-	// 批量插入数据库
 	cols := dao.SysConfig.Columns()
-	for key, defaultValue := range defaultMap {
-		_, err := dao.SysConfig.Ctx(ctx).Data(g.Map{
-			cols.Group:        group,
-			cols.Key:          key,
-			cols.Name:         key,
-			cols.Type:         consts.TypeString,
-			cols.Value:        defaultValue,
-			cols.DefaultValue: defaultValue,
-			cols.Status:       consts.StatusEnabled,
-			cols.IsDefault:    true,
-			cols.Sort:         0,
-			cols.Desc:         "系统自动创建的默认配置",
-		}).Insert()
+	err = dao.SysConfig.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		for _, item := range items {
+			count, err := dao.SysConfig.Ctx(ctx).TX(tx).
+				Where(cols.Group, group).
+				Where(cols.Key, item.Key).
+				Count()
+			if err != nil {
+				return gerror.Wrapf(err, "检查默认配置是否存在失败：%s.%s", group, item.Key)
+			}
+			if count > 0 {
+				continue
+			}
 
-		if err != nil {
-			g.Log().Warningf(ctx, "[Config] 创建默认配置 [%s.%s] 失败: %v", group, key, err)
+			_, err = dao.SysConfig.Ctx(ctx).TX(tx).Data(g.Map{
+				cols.Id:           guid.S(),
+				cols.Group:        group,
+				cols.Key:          item.Key,
+				cols.Name:         item.Key,
+				cols.Type:         item.Type,
+				cols.Value:        item.DefaultValue,
+				cols.DefaultValue: item.DefaultValue,
+				cols.Status:       consts.StatusEnabled,
+				cols.IsDefault:    true,
+				cols.Sort:         0,
+				cols.Desc:         "系统自动创建的默认配置",
+			}).Insert()
+			if err != nil {
+				return gerror.Wrapf(err, "创建默认配置失败：%s.%s", group, item.Key)
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
-	g.Log().Infof(ctx, "[Config] 配置分组 [%s] 初始化成功 (%d项)", group, len(defaultMap))
+	g.Log().Infof(ctx, "[Config] 配置分组 [%s] 初始化成功 (%d项)", group, len(items))
 	return nil
 }
 

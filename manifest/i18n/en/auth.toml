@@ -1,0 +1,12 @@
+# Auth messages
+
+"auth.login.subject.required" = "At least one login identity is required: username, phone, or email"
+"auth.code_login.subject.required" = "At least one login identity is required: phone or email"
+"auth.register.subject.required" = "At least one registration identity is required: username, phone, or email"
+"auth.register.credential.required" = "Password and verification code cannot both be empty"
+"auth.register.code.subject.required" = "Phone or email is required when registering with a verification code"
+"auth.password.rule.invalid" = "Password length must be between 6 and 18 characters"
+"auth.config.get.failed" = "Failed to get auth configuration"
+"auth.login.failed" = "Login failed"
+"auth.session.get.failed" = "Failed to get session"
+"auth.user.load.failed" = "Failed to load user information"

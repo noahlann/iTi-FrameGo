@@ -1,0 +1,15 @@
+# 系统资源错误消息
+
+"sys.resource.query.failed" = "查询资源失败"
+"sys.resource.notfound" = "资源不存在"
+"sys.resource.code.check.failed" = "检查权限码失败"
+"sys.resource.code.exists" = "权限码已存在"
+"sys.resource.create.failed" = "创建资源失败"
+"sys.resource.check.failed" = "检查资源失败"
+"sys.resource.role_relation.sync.failed" = "同步角色资源关联失败"
+"sys.resource.update.failed" = "更新资源失败"
+"sys.resource.delete.selection.required" = "请选择要删除的资源"
+"sys.resource.role_relation.delete.failed" = "删除角色资源关联失败"
+"sys.resource.delete.failed" = "删除资源失败"
+"sys.resource.status.update.failed" = "更新资源状态失败"
+"sys.resource.sync.todo" = "资源同步功能待实现"

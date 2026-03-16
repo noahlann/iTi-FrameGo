@@ -9,8 +9,8 @@ import (
 )
 
 type DetailReq struct {
-	g.Meta `path:"/{id}" tags:"Sys-User" method:"get" perm:"system.user.info" summary:"查询用户详情"`
-	Id     string `json:"id" dc:"用户ID" v:"required"`
+	g.Meta `path:"/user/{id}" tags:"Sys-User" method:"get" perm:"system.user.info" summary:"查询用户详情"`
+	Id     string `json:"id" p:"id" dc:"用户ID" v:"required"`
 }
 
 type DetailRes struct {
@@ -19,8 +19,8 @@ type DetailRes struct {
 }
 
 type ListReq struct {
-	g.Meta `path:"/list" tags:"Sys-User" method:"get" perm:"system.user.list" summary:"查询用户列表，最大限制1000"`
-	*systemdto.SysUserQueryInp
+	g.Meta `path:"/user/list" tags:"Sys-User" method:"get" perm:"system.user.list" summary:"查询用户列表，最大限制1000"`
+	systemdto.SysUserQueryInp
 }
 
 type ListRes struct {
@@ -29,8 +29,8 @@ type ListRes struct {
 }
 
 type PageReq struct {
-	g.Meta `path:"/page" tags:"Sys-User" method:"get" perm:"system.user.list" summary:"分页查询用户列表"`
-	*systemdto.SysUserQueryInp
+	g.Meta `path:"/user/page" tags:"Sys-User" method:"get" perm:"system.user.list" summary:"分页查询用户列表"`
+	systemdto.SysUserQueryInp
 }
 
 type PageRes struct {
@@ -40,8 +40,8 @@ type PageRes struct {
 }
 
 type CreateReq struct {
-	g.Meta `path:"/" tags:"Sys-User" method:"post" perm:"system.user.add" summary:"新增用户"`
-	*systemdto.UserCreateInp
+	g.Meta `path:"/user" tags:"Sys-User" method:"post" perm:"system.user.add" summary:"新增用户"`
+	systemdto.UserCreateInp
 }
 
 type CreateRes struct {
@@ -49,8 +49,8 @@ type CreateRes struct {
 }
 
 type UpdateReq struct {
-	g.Meta `path:"/{id}" tags:"Sys-User" method:"put" perm:"system.user.update" summary:"更新用户"`
-	*systemdto.UserUpdateInp
+	g.Meta `path:"/user/{id}" tags:"Sys-User" method:"put" perm:"system.user.update" summary:"更新用户"`
+	systemdto.UserUpdateInp
 }
 
 type UpdateRes struct {
@@ -58,8 +58,8 @@ type UpdateRes struct {
 }
 
 type DeleteReq struct {
-	g.Meta `path:"/" tags:"Sys-User" method:"delete" perm:"system.user.delete" summary:"删除用户"`
-	*basedto.IdsInp
+	g.Meta `path:"/user" tags:"Sys-User" method:"delete" perm:"system.user.delete" summary:"删除用户"`
+	basedto.IdsInp
 }
 
 type DeleteRes struct {
@@ -67,8 +67,8 @@ type DeleteRes struct {
 }
 
 type CheckDuplicatedReq struct {
-	g.Meta `path:"/check" tags:"Sys-User" method:"get" summary:"检查用户存在性"`
-	*systemdto.UserCheckDuplicatedInp
+	g.Meta `path:"/user/check" tags:"Sys-User" method:"get" summary:"检查用户存在性"`
+	systemdto.UserCheckDuplicatedInp
 }
 
 type CheckDuplicatedRes struct {

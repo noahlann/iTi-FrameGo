@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model"
@@ -13,6 +14,7 @@ import (
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/crypto"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/glog"
@@ -50,7 +52,8 @@ func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginI
 			UserId:   user.Id,
 			Subject:  subject,
 			Response: res,
-			Err:      err})
+			Err:      err,
+		})
 	}()
 
 	m := dao.SysUser.Ctx(ctx)
@@ -62,7 +65,7 @@ func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginI
 		m = m.Where(uCols.Email, in.Email)
 	}
 	if err = m.Scan(&user); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = gerror.WrapCode(ierrs.ErrDB, err)
 		return
 	}
 
@@ -72,11 +75,11 @@ func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginI
 		var err2 error
 		cfg, err2 = config.GetAuth(ctx)
 		if err2 != nil {
-			err = err2
+			err = errs.Wrap(ierrs.ErrAuthConfigGetFailed, err2)
 			return
 		}
 		if !cfg.LoginAutoRegister {
-			err = gerror.NewCode(consts.ErrUserNotFound)
+			err = gerror.NewCode(ierrs.ErrUserNotFound)
 			return
 		}
 		user, err = s.registerByPassword(ctx, &authdto.RegisterInp{
@@ -93,14 +96,13 @@ func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginI
 	}
 
 	if !byRegister {
-		// CheckPassword
 		pass, err2 := crypto.VerifyPassword(in.Password, user.Password)
 		if err2 != nil {
-			err = gerror.WrapCode(consts.ErrUserDescryptErr, err2)
+			err = gerror.WrapCode(ierrs.ErrUserDescryptErr, err2)
 			return
 		}
 		if !pass {
-			err = gerror.NewCode(consts.ErrUserPasswordErr)
+			err = gerror.NewCode(ierrs.ErrUserPasswordErr)
 			return
 		}
 	}
@@ -127,10 +129,10 @@ func (s *sApiAuth) CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, user
 			UserId:   user.Id,
 			Subject:  subject,
 			Response: res,
-			Err:      err})
+			Err:      err,
+		})
 	}()
 	m := dao.SysUser.Ctx(ctx)
-	// 验证码验证
 	if in.Phone != "" {
 		m = m.Where(uCols.Phone, in.Phone)
 		if err = service.SysSms().VerifyCode(ctx, &commondto.VerifySmsCodeInp{
@@ -145,26 +147,26 @@ func (s *sApiAuth) CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, user
 		if err = service.SysEms().VerifyCode(ctx, &commondto.VerifyEmsCodeInp{
 			Event: consts.SmsTemplateLogin,
 			Email: in.Email,
-			Code:  in.Code}); err != nil {
+			Code:  in.Code,
+		}); err != nil {
 			return
 		}
 	}
 	if err = m.Scan(&user); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = gerror.WrapCode(ierrs.ErrDB, err)
 		return
 	}
 
 	if user == nil {
-		// 自动注册
 		var cfg *model.AuthConfig
 		var err2 error
 		cfg, err2 = config.GetAuth(ctx)
 		if err2 != nil {
-			err = err2
+			err = errs.Wrap(ierrs.ErrAuthConfigGetFailed, err2)
 			return
 		}
 		if !cfg.LoginAutoRegister {
-			err = gerror.NewCode(consts.ErrUserNotFound)
+			err = gerror.NewCode(ierrs.ErrUserNotFound)
 			return
 		}
 		user, err = s.registerByCode(ctx, &authdto.RegisterInp{
@@ -181,46 +183,16 @@ func (s *sApiAuth) CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, user
 }
 
 func (s *sApiAuth) handleLogin(ctx context.Context, user *entity.SysUser, userType, device string) (res *authdto.TokenModel, err error) {
-	// 判断账号状态
 	if user.Status != consts.StatusEnabled {
-		err = gerror.NewCode(consts.ErrUserDisabled)
+		err = gerror.NewCode(ierrs.ErrUserDisabled)
 		return
 	}
 
-	plugin := token.GetPlugin(userType)
-	if plugin == nil {
-		err = gerror.New("Token插件未初始化")
-		return
-	}
-
-	mgr := plugin.GetManager()
-	tk, err := mgr.Login(user.Id, device)
+	issued, err := token.IssueToken(ctx, user.Id, userType, device)
 	if err != nil {
-		return nil, err
+		return nil, errs.WrapIfNoCode(ierrs.ErrAuthLoginFailed, err)
 	}
-	// 获取完整用户信息并缓存
-	sess, err := mgr.GetSessionByToken(tk)
-	if err != nil {
-		return nil, err
-	}
-	fullUser, err := service.SysUser().GetFullUser(ctx, user)
-	if err != nil {
-		return nil, err
-	}
-	sess.Set(consts.TokenCacheUserKey, fullUser)
-
-	cfg := token.GetConfig(userType)
-	res = &authdto.TokenModel{
-		SaTokenModel: &authdto.SaTokenModel{
-			Token:     tk,
-			TokenName: cfg.TokenName,
-			AutoRenew: cfg.AutoRenew,
-			ExpiresIn: cfg.Timeout,
-			UserType:  userType,
-			Device:    device,
-		},
-	}
-	return
+	return buildTokenModel(issued), nil
 }
 
 // 注册
@@ -234,10 +206,9 @@ func (s *sApiAuth) Register(ctx context.Context, in *authdto.RegisterInp, userTy
 	if err != nil {
 		return
 	}
-	// 注册成功自动登录
 	cfg, err := config.GetAuth(ctx)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.ErrAuthConfigGetFailed, err)
 	}
 	if cfg.RegisterAutoLogin {
 		return s.handleLogin(ctx, user, userType, in.Device)
@@ -256,16 +227,16 @@ func (s *sApiAuth) registerByCode(ctx context.Context, in *authdto.RegisterInp, 
 	} else if in.Email != "" {
 		mod = mod.Where(cols.Email, in.Email)
 	}
+
 	exists, err := mod.Exist()
 	if err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = gerror.WrapCode(ierrs.ErrDB, err)
 		return
 	}
 	if exists {
-		err = gerror.NewCode(consts.ErrUserExists)
+		err = gerror.NewCode(ierrs.ErrUserExists)
 		return
 	}
-	// 验证码
 	if !skipCheck {
 		if in.Phone != "" {
 			if err = service.SysSms().VerifyCode(ctx, &commondto.VerifySmsCodeInp{
@@ -303,11 +274,11 @@ func (s *sApiAuth) registerByPassword(ctx context.Context, in *authdto.RegisterI
 	}
 	exists, err := mod.Exist()
 	if err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = gerror.WrapCode(ierrs.ErrDB, err)
 		return
 	}
 	if exists {
-		err = gerror.NewCode(consts.ErrUserExists)
+		err = gerror.NewCode(ierrs.ErrUserExists)
 		return
 	}
 	return s.newUserByRegister(ctx, in, userType)
@@ -327,49 +298,44 @@ func (s *sApiAuth) newUserByRegister(ctx context.Context, in *authdto.RegisterIn
 		Status:   consts.StatusEnabled,
 		Desc:     "自动注册",
 		Type:     userType,
-		Remark:   ""}
-
-	// 设置密码
-	if user.Password == "" {
-		// 使用默认密码
-		cfg, err := config.GetAuth(ctx)
-		if err != nil {
-			return nil, err
-		}
-		user.Password, _ = crypto.HashPassword(cfg.DefaultPassword)
-	} else {
-		user.Password, _ = crypto.HashPassword(in.Password)
+		Remark:   "",
 	}
-	// TODO 默认角色、部门、岗位
-	_, err = dao.SysUser.Ctx(ctx).Data(user).OmitEmptyData().Insert()
-	return
+
+	err = service.SysUser().Create(ctx, &systemdto.UserCreateInp{SysUser: user})
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
 }
 
-func (s *sApiAuth) RefreshToken(ctx context.Context) (res *authdto.TokenModel, err error) {
-	return
+func (s *sApiAuth) RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp) (res *authdto.TokenModel, err error) {
+	issued, err := token.RefreshToken(ctx, in.RefreshToken)
+	if err != nil {
+		return nil, errs.WrapIfNoCode(ierrs.ErrAuthLoginFailed, err)
+	}
+	return buildTokenModel(issued), nil
 }
 
 func (s *sApiAuth) Logout(ctx context.Context) {
-	saCtx := token.GetSaContext(ctx)
-	if saCtx == nil {
-		glog.Debugf(ctx, "Token上下文未初始化，跳过")
-		return
-	}
-
-	mgr := saCtx.GetManager()
-	tk := saCtx.GetTokenValue()
-	identity, err := mgr.GetLoginID(tk)
-	if err != nil {
-		glog.Debugf(ctx, "当前无效登录，跳过。err:%+v", err)
-		return
-	}
-	tkInfo, err := mgr.GetTokenInfo(tk)
-	if err != nil {
-		glog.Debugf(ctx, "当前无效Token，跳过。err:%+v", err)
-		return
-	}
-	if err := mgr.Logout(identity, tkInfo.Device); err != nil {
+	if err := token.LogoutCurrent(ctx); err != nil {
 		glog.Debugf(ctx, "登出失败，跳过。err:%+v", err)
-		return
+	}
+}
+
+func buildTokenModel(issued *token.AuthResult) *authdto.TokenModel {
+	if issued == nil {
+		return nil
+	}
+	return &authdto.TokenModel{
+		SaTokenModel: &authdto.SaTokenModel{
+			Token:            issued.Token,
+			TokenName:        issued.TokenName,
+			AutoRenew:        issued.AutoRenew,
+			ExpiresIn:        issued.ExpiresIn,
+			UserType:         issued.UserType,
+			Device:           issued.Device,
+			RefreshToken:     issued.RefreshToken,
+			RefreshExpiresIn: issued.RefreshExpiresIn,
+		},
 	}
 }

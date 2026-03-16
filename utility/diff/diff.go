@@ -13,7 +13,7 @@ import (
 // 返回差异列表（JSON格式）
 func Compare(oldValue, newValue any) (*gjson.Json, error) {
 	if oldValue == nil && newValue == nil {
-		return gjson.New(nil), nil
+		return gjson.New([]byte("[]")), nil
 	}
 
 	changelog, err := diff.Diff(oldValue, newValue)

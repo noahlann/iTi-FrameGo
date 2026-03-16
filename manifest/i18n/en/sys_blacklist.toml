@@ -1,0 +1,10 @@
+# System blacklist error messages
+
+"sys.blacklist.ip.required" = "IP is required"
+"sys.blacklist.notfound" = "Blacklist record not found"
+"sys.blacklist.create.failed" = "Failed to create blacklist record"
+"sys.blacklist.update.failed" = "Failed to update blacklist record"
+"sys.blacklist.delete.failed" = "Failed to delete blacklist record"
+"sys.blacklist.status.failed" = "Failed to update blacklist status"
+"sys.blacklist.detail.query.failed" = "Failed to query blacklist detail"
+"sys.blacklist.list.query.failed" = "Failed to query blacklist list"

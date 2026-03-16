@@ -12,30 +12,26 @@ import (
 
 func (c *ControllerUser) AttributeList(ctx context.Context, req *user.AttributeListReq) (res *user.AttributeListRes, err error) {
 	req.PageReq = nil
-	list, _, err := service.SysUserAttribute().ListOrPage(ctx, req.UserAttributeQueryInp)
+	list, _, err := service.SysUserAttribute().ListOrPage(ctx, &req.UserAttributeQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &user.AttributeListRes{
-		List: list,
-	}
+	res = &user.AttributeListRes{List: list}
 	return
 }
 
 func (c *ControllerUser) AttributePage(ctx context.Context, req *user.AttributePageReq) (res *user.AttributePageRes, err error) {
-	list, totalCount, err := service.SysUserAttribute().ListOrPage(ctx, req.UserAttributeQueryInp)
+	list, totalCount, err := service.SysUserAttribute().ListOrPage(ctx, &req.UserAttributeQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &user.AttributePageRes{
-		List: list,
-	}
+	res = &user.AttributePageRes{List: list}
 	res.PageRes.Pack(req.PageReq, totalCount)
 	return
 }
 
 func (c *ControllerUser) AttributeCreate(ctx context.Context, req *user.AttributeCreateReq) (res *user.AttributeCreateRes, err error) {
-	err = service.SysUserAttribute().Create(ctx, req.UserAttributeCreateInp)
+	err = service.SysUserAttribute().Create(ctx, &req.UserAttributeCreateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +40,7 @@ func (c *ControllerUser) AttributeCreate(ctx context.Context, req *user.Attribut
 }
 
 func (c *ControllerUser) AttributeUpdate(ctx context.Context, req *user.AttributeUpdateReq) (res *user.AttributeUpdateRes, err error) {
-	err = service.SysUserAttribute().Update(ctx, req.UserAttributeUpdateInp)
+	err = service.SysUserAttribute().Update(ctx, &req.UserAttributeUpdateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +49,7 @@ func (c *ControllerUser) AttributeUpdate(ctx context.Context, req *user.Attribut
 }
 
 func (c *ControllerUser) AttributeDelete(ctx context.Context, req *user.AttributeDeleteReq) (res *user.AttributeDeleteRes, err error) {
-	err = service.SysUserAttribute().Delete(ctx, req.IdsInp)
+	err = service.SysUserAttribute().Delete(ctx, &req.IdsInp)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +63,6 @@ func (c *ControllerUser) AttributeGetByUser(ctx context.Context, req *user.Attri
 		return nil, err
 	}
 
-	// 将 gmap.Map 转换为普通 map（保留类型）
 	result := make(map[string]map[string]interface{})
 	attrs.Iterator(func(groupKey interface{}, groupValue interface{}) bool {
 		group := gconv.String(groupKey)
@@ -81,9 +76,7 @@ func (c *ControllerUser) AttributeGetByUser(ctx context.Context, req *user.Attri
 		return true
 	})
 
-	res = &user.AttributeGetByUserRes{
-		Attributes: result,
-	}
+	res = &user.AttributeGetByUserRes{Attributes: result}
 	return
 }
 
@@ -93,16 +86,13 @@ func (c *ControllerUser) AttributeGetByGroup(ctx context.Context, req *user.Attr
 		return nil, err
 	}
 
-	// 将 gmap.Map 转换为普通 map（保留类型）
 	result := make(map[string]interface{})
 	attrs.Iterator(func(key interface{}, value interface{}) bool {
 		result[gconv.String(key)] = value
 		return true
 	})
 
-	res = &user.AttributeGetByGroupRes{
-		Attributes: result,
-	}
+	res = &user.AttributeGetByGroupRes{Attributes: result}
 	return
 }
 
@@ -111,14 +101,12 @@ func (c *ControllerUser) AttributeGetGroups(ctx context.Context, req *user.Attri
 	if err != nil {
 		return nil, err
 	}
-	res = &user.AttributeGetGroupsRes{
-		Groups: groups,
-	}
+	res = &user.AttributeGetGroupsRes{Groups: groups}
 	return
 }
 
 func (c *ControllerUser) AttributeBatchSet(ctx context.Context, req *user.AttributeBatchSetReq) (res *user.AttributeBatchSetRes, err error) {
-	err = service.SysUserAttribute().BatchSet(ctx, req.UserAttributeBatchSetInp)
+	err = service.SysUserAttribute().BatchSet(ctx, &req.UserAttributeBatchSetInp)
 	if err != nil {
 		return nil, err
 	}

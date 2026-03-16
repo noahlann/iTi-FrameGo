@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/ems"
 	"iTi-FrameGo/internal/library/iplocation"
@@ -12,10 +13,10 @@ import (
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/commondto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/useragent"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -44,21 +45,22 @@ func (s *sSysEms) Send(ctx context.Context, in *commondto.SendEmsInp) (err error
 		Where(cols.Email, in.Email).
 		OrderDesc(cols.CreatedAt).
 		Scan(&models); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("邮件记录"), err)
 		return
 	}
 
-	config, err := config.GetSmtp(ctx)
+	smtpConfig, err := config.GetSmtp(ctx)
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericConfigurationError("邮件配置"), err)
+		return
+	}
+
+	in.Template, err = s.GetTemplate(ctx, in.Event, smtpConfig)
 	if err != nil {
 		return
 	}
 
-	in.Template, err = s.GetTemplate(ctx, in.Event, config)
-	if err != nil {
-		return
-	}
-
-	if err = s.AllowSend(ctx, models, config); err != nil {
+	if err = s.AllowSend(ctx, models, smtpConfig); err != nil {
 		return
 	}
 
@@ -66,7 +68,7 @@ func (s *sSysEms) Send(ctx context.Context, in *commondto.SendEmsInp) (err error
 		in.Code = grand.Digits(4)
 	}
 
-	view, err := s.newView(ctx, in, config)
+	view, err := s.newView(ctx, in, smtpConfig)
 	if err != nil {
 		return
 	}
@@ -76,23 +78,17 @@ func (s *sSysEms) Send(ctx context.Context, in *commondto.SendEmsInp) (err error
 	}
 
 	switch in.Event {
-	// 富文本
 	case consts.EmsTemplateText:
 		if in.Content == "" {
-			err = gerror.New("富文本类型邮件内容不能为空")
+			err = errs.New(ierrs.GenericParameterRequired("富文本邮件内容"))
 			return
 		}
 		in.TplData["content"] = in.Content
-		in.Content, err = view.Parse(ctx, in.Template, in.TplData)
-		if err != nil {
-			return err
-		}
-	// 验证码、重置密码类
-	default:
-		in.Content, err = view.Parse(ctx, in.Template, in.TplData)
-		if err != nil {
-			return err
-		}
+	}
+
+	if in.Content, err = view.Parse(ctx, in.Template, in.TplData); err != nil {
+		err = errs.Wrap(ierrs.GenericOperationFailed("邮件模板渲染"), err)
+		return
 	}
 
 	subject, ok := consts.EmsSubjectMap[in.Event]
@@ -100,8 +96,9 @@ func (s *sSysEms) Send(ctx context.Context, in *commondto.SendEmsInp) (err error
 		subject = consts.EmsSubjectMap[consts.EmsTemplateText]
 	}
 
-	err = ems.Send(config, in.Email, subject, in.Content)
+	err = ems.Send(smtpConfig, in.Email, subject, in.Content)
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericOperationFailed("邮件发送"), err)
 		return
 	}
 
@@ -125,6 +122,7 @@ func (s *sSysEms) newView(ctx context.Context, in *commondto.SendEmsInp, cfg *mo
 		Delimiters: g.Cfg().MustGet(ctx, "viewer.delimiters").Strings(),
 	})
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericOperationFailed("邮件模板视图初始化"), err)
 		return
 	}
 
@@ -159,6 +157,7 @@ func (s *sSysEms) newView(ctx context.Context, in *commondto.SendEmsInp, cfg *mo
 
 	basic, err := config.GetBasic(ctx)
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericConfigurationError("邮件配置"), err)
 		return
 	}
 
@@ -216,18 +215,19 @@ func (s *sSysEms) newView(ctx context.Context, in *commondto.SendEmsInp, cfg *mo
 // GetTemplate 获取指定邮件模板
 func (s *sSysEms) GetTemplate(ctx context.Context, template string, smtpConfig *model.EmailConfig) (val string, err error) {
 	if template == "" {
-		err = gerror.New("模板不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("模板"))
 		return
 	}
 	if smtpConfig == nil {
 		smtpConfig, err = config.GetSmtp(ctx)
 		if err != nil {
+			err = errs.Wrap(ierrs.GenericConfigurationError("邮件配置"), err)
 			return
 		}
 	}
 
 	if len(smtpConfig.Template) == 0 {
-		err = gerror.New("管理员还没有配置任何模板！")
+		err = errs.New(ierrs.ErrSysEmsTemplatesEmpty)
 		return
 	}
 
@@ -236,6 +236,7 @@ func (s *sSysEms) GetTemplate(ctx context.Context, template string, smtpConfig *
 			return v.Value, nil
 		}
 	}
+	err = errs.New(ierrs.ErrSysEmsTemplateNotFound, template)
 	return
 }
 
@@ -253,24 +254,25 @@ func (s *sSysEms) AllowSend(ctx context.Context, models *entity.SysEmsLog, cfg *
 	if cfg == nil {
 		cfg, err = config.GetSmtp(ctx)
 		if err != nil {
+			err = errs.Wrap(ierrs.GenericConfigurationError("邮件配置"), err)
 			return
 		}
 	}
 
 	if gtime.Now().Before(models.CreatedAt.Add(time.Second * time.Duration(cfg.MinInterval))) {
-		err = gerror.New("发送频繁，请稍后再试！")
+		err = errs.New(ierrs.ErrSysEmsSendTooFrequent)
 		return
 	}
 
 	if cfg.MaxIpLimit > 0 {
 		count, err := s.NowDayIpSendCount(ctx, models.Event)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.GenericQueryFailed("邮件记录"), err)
 		}
 
 		if count >= cfg.MaxIpLimit {
-			err = gerror.New("今天发送短信过多，请次日后再试！")
-			return err
+			err = errs.New(ierrs.ErrSysEmsSendDailyLimit)
+			return errs.WrapIfNoCode(ierrs.GenericQueryFailed("邮件记录"), err)
 		}
 	}
 	return
@@ -279,32 +281,37 @@ func (s *sSysEms) AllowSend(ctx context.Context, models *entity.SysEmsLog, cfg *
 // NowDayIpSendCount 当天IP累计发送次数
 func (s *sSysEms) NowDayIpSendCount(ctx context.Context, event string) (count int, err error) {
 	cols := dao.SysEmsLog.Columns()
-	return dao.SysEmsLog.Ctx(ctx).
+	count, err = dao.SysEmsLog.Ctx(ctx).
 		Where(cols.Ip, iplocation.GetClientIp(ghttp.RequestFromCtx(ctx))).
 		Where(cols.Event, event).
 		WhereGTE(cols.CreatedAt, gtime.Now().Format("Y-m-d")).
 		Count()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("邮件记录"), err)
+	}
+	return
 }
 
 // VerifyCode 校验验证码
 func (s *sSysEms) VerifyCode(ctx context.Context, in *commondto.VerifyEmsCodeInp) (err error) {
 	cols := dao.SysEmsLog.Columns()
 	if in.Event == "" {
-		err = gerror.New("事件不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("事件"))
 		return
 	}
 	if in.Email == "" {
-		err = gerror.New("邮箱不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("邮箱"))
 		return
 	}
 
 	if in.Event == consts.EmsTemplateResetPwd || in.Event == consts.EmsTemplateText {
-		err = gerror.Newf("事件类型无需验证:%v", in.Event)
+		err = errs.New(ierrs.ErrSysEmsEventVerifyUnnecessary, in.Event)
 		return
 	}
 
 	smtpConfig, err := config.GetSmtp(ctx)
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericConfigurationError("邮件配置"), err)
 		return
 	}
 
@@ -314,35 +321,35 @@ func (s *sSysEms) VerifyCode(ctx context.Context, in *commondto.VerifyEmsCodeInp
 		Where(cols.Email, in.Email).
 		OrderDesc(cols.CreatedAt).
 		Scan(&models); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
-		return err
+		err = errs.Wrap(ierrs.GenericQueryFailed("邮件记录"), err)
+		return
 	}
 
 	if models == nil {
-		err = gerror.New("验证码错误")
+		err = errs.New(ierrs.ErrSysEmsCodeInvalid)
 		return
 	}
 
 	if models.Times >= 10 {
-		err = gerror.New("验证码错误次数过多，请重新发送！")
+		err = errs.New(ierrs.ErrSysEmsCodeRetryLimit)
 		return
 	}
 
 	if in.Event != consts.EmsTemplateCode {
 		if models.Status == consts.CodeStatusUsed {
-			err = gerror.New("验证码已使用，请重新发送！")
+			err = errs.New(ierrs.ErrSysEmsCodeUsed)
 			return
 		}
 	}
 
 	if gtime.Now().After(models.CreatedAt.Add(time.Second * time.Duration(smtpConfig.CodeExpire))) {
-		err = gerror.New("验证码已过期，请重新发送")
+		err = errs.New(ierrs.ErrSysEmsCodeExpired)
 		return
 	}
 
 	if models.Code != in.Code {
 		_, _ = dao.SysEmsLog.Ctx(ctx).WherePri(models.Id).Increment(cols.Times, 1)
-		err = gerror.New("验证码错误！")
+		err = errs.New(ierrs.ErrSysEmsCodeMismatch)
 		return
 	}
 
@@ -351,5 +358,8 @@ func (s *sSysEms) VerifyCode(ctx context.Context, in *commondto.VerifyEmsCodeInp
 		cols.Status:    consts.CodeStatusUsed,
 		cols.UpdatedAt: gtime.Now(),
 	}).Update()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericUpdateFailed("邮件记录"), err)
+	}
 	return
 }

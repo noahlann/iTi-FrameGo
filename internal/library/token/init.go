@@ -3,24 +3,39 @@ package token
 import (
 	"context"
 	"iTi-FrameGo/internal/consts"
+	configlib "iTi-FrameGo/internal/library/config"
 	"time"
 
 	"github.com/click33/sa-token-go/core/adapter"
 	"github.com/click33/sa-token-go/core/manager"
 	"github.com/click33/sa-token-go/storage/memory"
 	"github.com/click33/sa-token-go/stputil"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 )
 
 // InitToken 初始化 Token 系统
 func InitToken(ctx context.Context) {
-	// 没有配置则不初始化
 	if len(GetAllConfigs()) == 0 {
-		return
+		cfg, err := configlib.GetToken(ctx)
+		if err != nil {
+			if gerror.Code(err).Code() != gcode.CodeNotFound.Code() {
+				g.Log().Warningf(ctx, "Token配置加载失败，跳过初始化: %+v", err)
+			}
+			return
+		}
+		SetConfig(cfg)
 	}
 
-	// 初始化所有 userType 的 Plugin
+	plugins = make(map[string]*Plugin)
+
 	for userType, cfg := range GetAllConfigs() {
-		// 创建存储
+		if cfg == nil || cfg.Config == nil {
+			g.Log().Warningf(ctx, "Token配置无效，跳过初始化: userType=%s", userType)
+			continue
+		}
+
 		var storage adapter.Storage
 		switch cfg.StorageType {
 		case "redis":
@@ -29,15 +44,12 @@ func InitToken(ctx context.Context) {
 			storage = memory.NewStorage()
 		}
 
-		// 创建 Plugin
 		plugin := NewPlugin(manager.NewManager(storage, cfg.Config), userType)
 
-		// 设置默认的 stputil Manager
 		if userType == consts.DefaultUserType {
-			stputil.SetManager(plugin.GetManager())
+			stputil.SetStpLogic(plugin.Logic())
 		}
 
-		// 注册 Plugin
 		RegisterPlugin(plugin)
 	}
 }

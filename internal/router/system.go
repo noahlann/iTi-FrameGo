@@ -39,20 +39,12 @@ func System(ctx context.Context, group *ghttp.RouterGroup) {
 			system.NewConfig(),
 			// 事件管理
 			system.NewEvent(),
-			// 文件管理
-			system.NewFile(),
+			// NOS 对象管理
+			system.NewNos(),
+			// 任务调度
+			system.NewScheduler(),
+			// 日志管理
+			system.NewLog(),
 		)
-
-		// 日志管理
-		group.Group("/log", func(group *ghttp.RouterGroup) {
-			group.Middleware(
-				service.Middleware().Auth,
-				service.Middleware().PermissionFilter,
-			)
-			group.Bind(
-				system.NewLog(),
-			)
-		})
 	})
-
 }

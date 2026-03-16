@@ -8,6 +8,7 @@ package service
 import (
 	"context"
 	"iTi-FrameGo/internal/library/iorm/handler"
+	libscheduler "iTi-FrameGo/internal/library/scheduler"
 	"iTi-FrameGo/internal/model"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
@@ -194,6 +195,8 @@ type (
 		Detail(ctx context.Context, in *basedto.IdInp) (res *systemdto.SysLogModel, err error)
 		// 删除请求日志
 		Delete(ctx context.Context, in *basedto.IdsInp) (err error)
+		// Clean 清理过期请求日志
+		Clean(ctx context.Context, retentionDays int) (err error)
 		// 请求日志列表
 		ListOrPage(ctx context.Context, in *systemdto.SysLogQueryInp) (list []*systemdto.SysLogModel, totalCount int, err error)
 		// AutoLog 根据配置自动记录请求日志
@@ -212,6 +215,8 @@ type (
 		ListOrPage(ctx context.Context, in *systemdto.LoginLogQueryInp) (list []*systemdto.LoginLogModel, totalCount int, err error)
 		// 删除登录日志
 		Delete(ctx context.Context, in *basedto.IdsInp) (err error)
+		// Clean 清理过期登录日志
+		Clean(ctx context.Context, retentionDays int) (err error)
 		// Push 推送登录日志
 		Push(ctx context.Context, in *systemdto.LoginLogPushInp)
 		// RealWrite 真实写入
@@ -262,8 +267,6 @@ type (
 		Delete(ctx context.Context, ids []string) error
 		// Status 更新资源状态
 		Status(ctx context.Context, in *systemdto.ResourceStatusInp) error
-		// Sync 同步资源（从路由自动收集）
-		Sync(ctx context.Context, in *systemdto.ResourceSyncInp) (addedCount int, updateCount int, err error)
 		// GetResourceGroup 获取资源分组列表
 		GetResourceGroup(ctx context.Context) ([]*systemdto.ResourceGroupModel, error)
 		// CheckCode 检查权限码是否重复
@@ -322,6 +325,7 @@ type (
 		BindPhone(ctx context.Context, in *apidto.PhoneCodeInp) (err error)
 		BindEmail(ctx context.Context, in *apidto.EmailCodeInp) (err error)
 		BindSocial(ctx context.Context, in *apidto.BindSocialInp) (err error)
+		UnbindSocial(ctx context.Context, in *apidto.UnbindSocialInp) (err error)
 		// 获取完整用户信息
 		GetFullUser(ctx context.Context, userOrId any, options ...model.FullUserOption) (ret *model.FullUserModel, err error)
 		// 更新用户角色关联
@@ -330,6 +334,21 @@ type (
 		UpdateUserDepts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
 		// 更新用户岗位关联
 		UpdateUserPosts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
+	}
+	ISysScheduler interface {
+		ListOrPage(ctx context.Context, in *systemdto.SchedulerTaskQueryInp) (*systemdto.SchedulerTaskListModel, int, error)
+		Detail(ctx context.Context, in *systemdto.SchedulerTaskDetailInp) (*systemdto.SchedulerTaskDetailModel, error)
+		Create(ctx context.Context, in *systemdto.SchedulerTaskCreateInp) error
+		Update(ctx context.Context, in *systemdto.SchedulerTaskUpdateInp) error
+		Delete(ctx context.Context, in *systemdto.SchedulerTaskActionInp) error
+		Enable(ctx context.Context, in *systemdto.SchedulerTaskActionInp) error
+		Disable(ctx context.Context, in *systemdto.SchedulerTaskActionInp) error
+		Trigger(ctx context.Context, in *systemdto.SchedulerTaskTriggerInp) (*systemdto.SchedulerTriggerModel, error)
+		LogPage(ctx context.Context, in *systemdto.SchedulerLogQueryInp) (*systemdto.SchedulerLogListModel, int, error)
+		LogDetail(ctx context.Context, in *systemdto.SchedulerLogDetailInp) (*entity.SysSchedulerLog, error)
+		LogDelete(ctx context.Context, in *systemdto.SchedulerTaskActionInp) error
+		LogClean(ctx context.Context, retentionDays int) error
+		RegisteredHandlers(ctx context.Context) []*libscheduler.HandlerMeta
 	}
 	ISysSms interface {
 		SendSms(ctx context.Context, in *commondto.SendSmsInp) (data *entity.SysSmsLog, err error)
@@ -394,6 +413,7 @@ var (
 	localSysResource      ISysResource
 	localSysRole          ISysRole
 	localSysUser          ISysUser
+	localSysScheduler     ISysScheduler
 	localSysSms           ISysSms
 	localSysSmsLog        ISysSmsLog
 	localSysUserAttribute ISysUserAttribute
@@ -573,6 +593,17 @@ func SysUser() ISysUser {
 
 func RegisterSysUser(i ISysUser) {
 	localSysUser = i
+}
+
+func SysScheduler() ISysScheduler {
+	if localSysScheduler == nil {
+		panic("implement not found for interface ISysScheduler, forgot register?")
+	}
+	return localSysScheduler
+}
+
+func RegisterSysScheduler(i ISysScheduler) {
+	localSysScheduler = i
 }
 
 func SysSms() ISysSms {

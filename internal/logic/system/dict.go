@@ -4,15 +4,16 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcache"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -76,6 +77,9 @@ func (s *sSysDict) TypeListOrPage(ctx context.Context, in *systemdto.DictTypeQue
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysDictTypeQueryFailed, err)
+	}
 
 	return
 }
@@ -85,10 +89,10 @@ func (s *sSysDict) TypeDetail(ctx context.Context, id string) (res *systemdto.Di
 	var dictType *entity.SysDictType
 	err = dao.SysDictType.Ctx(ctx).WherePri(id).Scan(&dictType)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询字典类型失败")
+		return nil, errs.Wrap(ierrs.ErrSysDictTypeQueryFailed, err)
 	}
 	if dictType == nil {
-		return nil, gerror.New("字典类型不存在")
+		return nil, errs.New(ierrs.ErrSysDictTypeNotFound)
 	}
 
 	res = &systemdto.DictTypeDetailModel{
@@ -111,10 +115,10 @@ func (s *sSysDict) TypeCreate(ctx context.Context, in *systemdto.DictTypeCreateI
 		Where(dao.SysDictType.Columns().Code, in.Code).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查类型编码失败")
+		return errs.Wrap(ierrs.ErrSysDictTypeCodeCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("类型编码已存在")
+		return errs.New(ierrs.ErrSysDictTypeCodeExists)
 	}
 
 	// 构建字典类型数据
@@ -134,7 +138,7 @@ func (s *sSysDict) TypeCreate(ctx context.Context, in *systemdto.DictTypeCreateI
 	// 插入数据
 	_, err = dao.SysDictType.Ctx(ctx).Data(dictType).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建字典类型失败")
+		return errs.Wrap(ierrs.ErrSysDictTypeCreateFailed, err)
 	}
 
 	return nil
@@ -146,10 +150,10 @@ func (s *sSysDict) TypeUpdate(ctx context.Context, in *systemdto.DictTypeUpdateI
 	var oldType *entity.SysDictType
 	err := dao.SysDictType.Ctx(ctx).WherePri(in.Id).Scan(&oldType)
 	if err != nil {
-		return gerror.Wrap(err, "检查字典类型失败")
+		return errs.Wrap(ierrs.ErrSysDictTypeCheckFailed, err)
 	}
 	if oldType == nil {
-		return gerror.New("字典类型不存在")
+		return errs.New(ierrs.ErrSysDictTypeNotFound)
 	}
 
 	return dao.SysDictType.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -160,10 +164,10 @@ func (s *sSysDict) TypeUpdate(ctx context.Context, in *systemdto.DictTypeUpdateI
 				WhereNot(dao.SysDictType.Columns().Id, in.Id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查类型编码失败")
+				return errs.Wrap(ierrs.ErrSysDictTypeCodeCheckFailed, err)
 			}
 			if exists {
-				return gerror.New("类型编码已存在")
+				return errs.New(ierrs.ErrSysDictTypeCodeExists)
 			}
 
 			// 如果修改了类型编码，需要同步更新字典数据表中的 type_code
@@ -172,7 +176,7 @@ func (s *sSysDict) TypeUpdate(ctx context.Context, in *systemdto.DictTypeUpdateI
 				Where(dao.SysDictData.Columns().TypeCode, oldType.Code).
 				Update()
 			if err != nil {
-				return gerror.Wrap(err, "同步字典数据类型编码失败")
+				return errs.Wrap(ierrs.ErrSysDictTypeCodeSyncFailed, err)
 			}
 
 			// 清除缓存
@@ -182,7 +186,7 @@ func (s *sSysDict) TypeUpdate(ctx context.Context, in *systemdto.DictTypeUpdateI
 		// 更新字典类型
 		_, err := dao.SysDictType.Ctx(ctx).TX(tx).Data(in).WherePri(in.Id).OmitNil().Update()
 		if err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysDictTypeUpdateFailed, err)
 		}
 
 		// 清除缓存
@@ -199,7 +203,7 @@ func (s *sSysDict) TypeUpdate(ctx context.Context, in *systemdto.DictTypeUpdateI
 // TypeDelete 删除字典类型
 func (s *sSysDict) TypeDelete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的字典类型")
+		return errs.New(ierrs.ErrSysDictTypeDeleteSelectionReq)
 	}
 
 	return dao.SysDictType.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -208,7 +212,7 @@ func (s *sSysDict) TypeDelete(ctx context.Context, ids []string) error {
 			var dictType *entity.SysDictType
 			err := dao.SysDictType.Ctx(ctx).WherePri(id).Scan(&dictType)
 			if err != nil {
-				return gerror.Wrap(err, "查询字典类型失败")
+				return errs.Wrap(ierrs.ErrSysDictTypeQueryFailed, err)
 			}
 			if dictType == nil {
 				continue
@@ -219,16 +223,16 @@ func (s *sSysDict) TypeDelete(ctx context.Context, ids []string) error {
 				Where(dao.SysDictData.Columns().TypeCode, dictType.Code).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查字典数据失败")
+				return errs.Wrap(ierrs.ErrSysDictTypeDataCheckFailed, err)
 			}
 			if hasData {
-				return gerror.Newf("字典类型[%s]下存在字典数据，无法删除", dictType.Name)
+				return errs.New(ierrs.ErrSysDictTypeDataExists)
 			}
 
 			// 删除字典类型
 			_, err = dao.SysDictType.Ctx(ctx).TX(tx).WherePri(id).Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除字典类型失败")
+				return errs.Wrap(ierrs.ErrSysDictTypeDeleteFailed, err)
 			}
 
 			// 清除缓存
@@ -244,7 +248,7 @@ func (s *sSysDict) TypeStatus(ctx context.Context, in *systemdto.DictTypeStatusI
 	var dictType *entity.SysDictType
 	err := dao.SysDictType.Ctx(ctx).Fields(dao.SysDictType.Columns().Code).WherePri(in.Id).Scan(&dictType)
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.ErrSysDictTypeQueryFailed, err)
 	}
 
 	_, err = dao.SysDictType.Ctx(ctx).
@@ -256,7 +260,10 @@ func (s *sSysDict) TypeStatus(ctx context.Context, in *systemdto.DictTypeStatusI
 		s.clearCache(ctx, dictType.Code)
 	}
 
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysDictTypeStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // ========== 字典数据 ==========
@@ -311,6 +318,9 @@ func (s *sSysDict) DataListOrPage(ctx context.Context, in *systemdto.DictDataQue
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysDictDataQueryFailed, err)
+	}
 
 	return
 }
@@ -320,10 +330,10 @@ func (s *sSysDict) DataDetail(ctx context.Context, id string) (res *systemdto.Di
 	var dictData *entity.SysDictData
 	err = dao.SysDictData.Ctx(ctx).WherePri(id).Scan(&dictData)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询字典数据失败")
+		return nil, errs.Wrap(ierrs.ErrSysDictDataQueryFailed, err)
 	}
 	if dictData == nil {
-		return nil, gerror.New("字典数据不存在")
+		return nil, errs.New(ierrs.ErrSysDictDataNotFound)
 	}
 
 	res = &systemdto.DictDataDetailModel{
@@ -350,10 +360,10 @@ func (s *sSysDict) DataCreate(ctx context.Context, in *systemdto.DictDataCreateI
 		Where(dao.SysDictType.Columns().Code, in.TypeCode).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查字典类型失败")
+		return errs.Wrap(ierrs.ErrSysDictDataTypeCheckFailed, err)
 	}
 	if !exists {
-		return gerror.New("字典类型不存在")
+		return errs.New(ierrs.ErrSysDictTypeNotFound)
 	}
 
 	// 检查字典值是否重复（同一类型下）
@@ -362,10 +372,10 @@ func (s *sSysDict) DataCreate(ctx context.Context, in *systemdto.DictDataCreateI
 		Where(dao.SysDictData.Columns().Value, in.Value).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查字典值失败")
+		return errs.Wrap(ierrs.ErrSysDictDataValueCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("同一字典类型下已存在相同的字典值")
+		return errs.New(ierrs.ErrSysDictDataValueExists)
 	}
 
 	// 构建字典数据
@@ -389,7 +399,7 @@ func (s *sSysDict) DataCreate(ctx context.Context, in *systemdto.DictDataCreateI
 	// 插入数据
 	_, err = dao.SysDictData.Ctx(ctx).Data(dictData).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建字典数据失败")
+		return errs.Wrap(ierrs.ErrSysDictDataCreateFailed, err)
 	}
 
 	// 清除缓存
@@ -404,10 +414,10 @@ func (s *sSysDict) DataUpdate(ctx context.Context, in *systemdto.DictDataUpdateI
 	var oldData *entity.SysDictData
 	err := dao.SysDictData.Ctx(ctx).WherePri(in.Id).Scan(&oldData)
 	if err != nil {
-		return gerror.Wrap(err, "检查字典数据失败")
+		return errs.Wrap(ierrs.ErrSysDictDataCheckFailed, err)
 	}
 	if oldData == nil {
-		return gerror.New("字典数据不存在")
+		return errs.New(ierrs.ErrSysDictDataNotFound)
 	}
 
 	// 检查字典值是否重复
@@ -423,17 +433,17 @@ func (s *sSysDict) DataUpdate(ctx context.Context, in *systemdto.DictDataUpdateI
 			WhereNot(dao.SysDictData.Columns().Id, in.Id).
 			Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查字典值失败")
+			return errs.Wrap(ierrs.ErrSysDictDataValueCheckFailed, err)
 		}
 		if exists {
-			return gerror.New("同一字典类型下已存在相同的字典值")
+			return errs.New(ierrs.ErrSysDictDataValueExists)
 		}
 	}
 
 	// 更新字典数据
 	_, err = dao.SysDictData.Ctx(ctx).Data(in).WherePri(in.Id).OmitNil().Update()
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.ErrSysDictDataUpdateFailed, err)
 	}
 
 	// 清除缓存
@@ -448,7 +458,7 @@ func (s *sSysDict) DataUpdate(ctx context.Context, in *systemdto.DictDataUpdateI
 // DataDelete 删除字典数据
 func (s *sSysDict) DataDelete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的字典数据")
+		return errs.New(ierrs.ErrSysDictDataDeleteSelectionReq)
 	}
 
 	// 获取要删除的字典数据的类型编码（用于清除缓存）
@@ -458,13 +468,13 @@ func (s *sSysDict) DataDelete(ctx context.Context, ids []string) error {
 		WhereIn(dao.SysDictData.Columns().Id, ids).
 		Scan(&dictDataList)
 	if err != nil {
-		return gerror.Wrap(err, "查询字典数据失败")
+		return errs.Wrap(ierrs.ErrSysDictDataQueryFailed, err)
 	}
 
 	// 删除字典数据
 	_, err = dao.SysDictData.Ctx(ctx).WhereIn(dao.SysDictData.Columns().Id, ids).Delete()
 	if err != nil {
-		return gerror.Wrap(err, "删除字典数据失败")
+		return errs.Wrap(ierrs.ErrSysDictDataDeleteFailed, err)
 	}
 
 	// 清除缓存
@@ -481,7 +491,7 @@ func (s *sSysDict) DataStatus(ctx context.Context, in *systemdto.DictDataStatusI
 	var dictData *entity.SysDictData
 	err := dao.SysDictData.Ctx(ctx).Fields(dao.SysDictData.Columns().TypeCode).WherePri(in.Id).Scan(&dictData)
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.ErrSysDictDataQueryFailed, err)
 	}
 
 	_, err = dao.SysDictData.Ctx(ctx).
@@ -493,7 +503,10 @@ func (s *sSysDict) DataStatus(ctx context.Context, in *systemdto.DictDataStatusI
 		s.clearCache(ctx, dictData.TypeCode)
 	}
 
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysDictDataStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // GetDataByTypeCode 根据类型编码获取字典数据（带缓存）
@@ -516,7 +529,7 @@ func (s *sSysDict) GetDataByTypeCode(ctx context.Context, typeCode string) ([]*s
 		Order(dao.SysDictData.Columns().Sort + " ASC").
 		Scan(&dictDataList)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询字典数据失败")
+		return nil, errs.Wrap(ierrs.ErrSysDictDataQueryFailed, err)
 	}
 
 	// 转换为输出模型

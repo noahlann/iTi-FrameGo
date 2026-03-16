@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
-	"iTi-FrameGo/internal/global"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/contexts"
 	"iTi-FrameGo/internal/library/iorm"
@@ -13,17 +13,18 @@ import (
 	"iTi-FrameGo/internal/library/iorm/hook"
 	"iTi-FrameGo/internal/library/iplocation"
 	"iTi-FrameGo/internal/library/queue"
+	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/cfg"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/validate"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -54,6 +55,9 @@ func (s *sSysLog) RealWrite(ctx context.Context, log *entity.SysLog) (err error)
 		log.Id = guid.S()
 	}
 	_, err = dao.SysLog.Ctx(ctx).Data(log).Unscoped().OmitEmptyData().Insert()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericWriteFailed("请求日志"), err)
+	}
 	return
 }
 
@@ -72,7 +76,7 @@ func (s *sSysLog) Detail(ctx context.Context, in *basedto.IdInp) (res *systemdto
 	// }
 
 	if err = mod.Hook(hook.AreaLabel).WherePri(in.Id).Scan(&res); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("请求日志详情"), err)
 		return
 	}
 
@@ -80,10 +84,8 @@ func (s *sSysLog) Detail(ctx context.Context, in *basedto.IdInp) (res *systemdto
 		return
 	}
 
-	routes := global.LoadHTTPRoutes(ghttp.RequestFromCtx(ctx))
-	key := global.GenRouteKey(res.Method, res.Url)
-	route, ok := routes[key]
-	if ok {
+	route := routemeta.GetByMethodPath(res.Method, res.Url)
+	if route != nil {
 		res.Tags = route.Tags
 		res.Summary = route.Summary
 		res.Description = route.Description
@@ -102,7 +104,27 @@ func (s *sSysLog) Detail(ctx context.Context, in *basedto.IdInp) (res *systemdto
 // 删除请求日志
 func (s *sSysLog) Delete(ctx context.Context, in *basedto.IdsInp) (err error) {
 	_, err = s.Model(ctx).WhereIn(dao.SysLog.Columns().Id, in.Ids).Delete()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericDeleteFailed("请求日志"), err)
+	}
 	return
+}
+
+// Clean 清理过期请求日志
+func (s *sSysLog) Clean(ctx context.Context, retentionDays int) (err error) {
+	if retentionDays <= 0 {
+		retentionDays = 180
+	}
+	expireTime := gtime.Now().AddDate(0, 0, -retentionDays)
+	result, err := dao.SysLog.Ctx(ctx).
+		Where(dao.SysLog.Columns().CreatedAt+" < ?", expireTime).
+		Delete()
+	if err != nil {
+		return errs.Wrap(ierrs.GenericOperationFailed("请求日志清理"), err)
+	}
+	affected, _ := result.RowsAffected()
+	g.Log().Infof(ctx, "清理请求日志：删除 %d 条过期数据（保留%d天）", affected, retentionDays)
+	return nil
 }
 
 // 请求日志列表
@@ -170,20 +192,20 @@ func (s *sSysLog) ListOrPage(ctx context.Context, in *systemdto.SysLogQueryInp) 
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("请求日志列表"), err)
 		return
 	}
 
-	routes := global.LoadHTTPRoutes(ghttp.RequestFromCtx(ctx))
 	for _, v := range list {
 		memberName, err := dao.SysUser.Ctx(ctx).Fields(dao.SysUser.Columns().Realname).WherePri(v.UserId).Value()
 		if err != nil {
-			err = gerror.WrapCode(consts.ErrDB, err)
+			err = errs.Wrap(ierrs.GenericQueryFailed("日志关联用户"), err)
 			return list, totalCount, err
 		}
 		v.UserName = memberName.String()
 
 		if v.UserName == "" {
-			v.UserName = "游客"
+			v.UserName = g.I18n().T(ctx, "sys.log.user.anonymous")
 		}
 
 		// 截取请求url路径
@@ -191,9 +213,8 @@ func (s *sSysLog) ListOrPage(ctx context.Context, in *systemdto.SysLogQueryInp) 
 			v.Url = gstr.StrTillEx(v.Url, "?")
 		}
 
-		key := global.GenRouteKey(v.Method, v.Url)
-		route, ok := routes[key]
-		if ok {
+		route := routemeta.GetByMethodPath(v.Method, v.Url)
+		if route != nil {
 			v.Tags = route.Tags
 			v.Summary = route.Summary
 			v.Description = route.Description

@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+
 	"iTi-FrameGo/api/system/event"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
@@ -10,30 +11,20 @@ import (
 )
 
 func (c *ControllerEvent) List(ctx context.Context, req *event.ListReq) (res *event.ListRes, err error) {
-	list, _, err := service.SysEventLog().ListOrPage(ctx, req.EventLogQueryInp)
+	list, _, err := service.SysEventLog().ListOrPage(ctx, &req.EventLogQueryInp)
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.ListRes{
-		EventLogListModel: &systemdto.EventLogListModel{
-			List: list,
-		},
-	}
+	res = &event.ListRes{EventLogListModel: &systemdto.EventLogListModel{List: list}}
 	return
 }
 
 func (c *ControllerEvent) Page(ctx context.Context, req *event.PageReq) (res *event.PageRes, err error) {
-	list, totalCount, err := service.SysEventLog().ListOrPage(ctx, req.EventLogQueryInp)
+	list, totalCount, err := service.SysEventLog().ListOrPage(ctx, &req.EventLogQueryInp)
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.PageRes{
-		EventLogListModel: &systemdto.EventLogListModel{
-			List: list,
-		},
-	}
+	res = &event.PageRes{EventLogListModel: &systemdto.EventLogListModel{List: list}}
 	res.PageRes.Pack(req.EventLogQueryInp, totalCount)
 	return
 }
@@ -43,51 +34,35 @@ func (c *ControllerEvent) Detail(ctx context.Context, req *event.DetailReq) (res
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.DetailRes{
-		EventLogDetailModel: detail,
-	}
+	res = &event.DetailRes{EventLogDetailModel: detail}
 	return
 }
 
 func (c *ControllerEvent) HandleList(ctx context.Context, req *event.HandleListReq) (res *event.HandleListRes, err error) {
-	list, _, err := service.SysEventLog().HandleListOrPage(ctx, req.EventHandleLogQueryInp)
+	list, _, err := service.SysEventLog().HandleListOrPage(ctx, &req.EventHandleLogQueryInp)
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.HandleListRes{
-		EventHandleLogListModel: &systemdto.EventHandleLogListModel{
-			List: list,
-		},
-	}
+	res = &event.HandleListRes{EventHandleLogListModel: &systemdto.EventHandleLogListModel{List: list}}
 	return
 }
 
 func (c *ControllerEvent) HandlePage(ctx context.Context, req *event.HandlePageReq) (res *event.HandlePageRes, err error) {
-	list, totalCount, err := service.SysEventLog().HandleListOrPage(ctx, req.EventHandleLogQueryInp)
+	list, totalCount, err := service.SysEventLog().HandleListOrPage(ctx, &req.EventHandleLogQueryInp)
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.HandlePageRes{
-		EventHandleLogListModel: &systemdto.EventHandleLogListModel{
-			List: list,
-		},
-	}
+	res = &event.HandlePageRes{EventHandleLogListModel: &systemdto.EventHandleLogListModel{List: list}}
 	res.PageRes.Pack(req.EventHandleLogQueryInp, totalCount)
 	return
 }
 
 func (c *ControllerEvent) Stats(ctx context.Context, req *event.StatsReq) (res *event.StatsRes, err error) {
-	list, err := service.SysEventLog().Stats(ctx, req.EventLogStatsInp)
+	list, err := service.SysEventLog().Stats(ctx, &req.EventLogStatsInp)
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.StatsRes{
-		List: list,
-	}
+	res = &event.StatsRes{List: list}
 	return
 }
 
@@ -96,11 +71,7 @@ func (c *ControllerEvent) Retry(ctx context.Context, req *event.RetryReq) (res *
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.RetryRes{
-		Success: success,
-		Message: message,
-	}
+	res = &event.RetryRes{Success: success, Message: message}
 	return
 }
 
@@ -109,12 +80,7 @@ func (c *ControllerEvent) BatchRetry(ctx context.Context, req *event.BatchRetryR
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.BatchRetryRes{
-		SuccessCount: successCount,
-		FailCount:    failCount,
-		Messages:     messages,
-	}
+	res = &event.BatchRetryRes{SuccessCount: successCount, FailCount: failCount, Messages: messages}
 	return
 }
 
@@ -123,10 +89,7 @@ func (c *ControllerEvent) Metrics(ctx context.Context, req *event.MetricsReq) (r
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.MetricsRes{
-		EventBusMetrics: metrics,
-	}
+	res = &event.MetricsRes{EventBusMetrics: metrics}
 	return
 }
 
@@ -135,10 +98,7 @@ func (c *ControllerEvent) RegisteredEvents(ctx context.Context, req *event.Regis
 	if err != nil {
 		return nil, err
 	}
-
-	res = &event.RegisteredEventsRes{
-		Events: events,
-	}
+	res = &event.RegisteredEventsRes{Events: events}
 	return
 }
 
@@ -147,12 +107,10 @@ func (c *ControllerEvent) Delete(ctx context.Context, req *event.DeleteReq) (res
 	if err = gconv.Scan(req.Ids, &ids); err != nil {
 		return nil, err
 	}
-
 	err = service.SysEventLog().Delete(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-
 	res = &event.DeleteRes{}
 	return
 }

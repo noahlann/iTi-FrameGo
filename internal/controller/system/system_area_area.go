@@ -2,19 +2,18 @@ package system
 
 import (
 	"context"
+
 	"iTi-FrameGo/api/system/area"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 )
 
 func (c *ControllerArea) List(ctx context.Context, req *area.ListReq) (res *area.ListRes, err error) {
-	list, err := service.SysArea().List(ctx, req.AreaQueryInp)
+	list, err := service.SysArea().List(ctx, &req.AreaQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &area.ListRes{
-		AreaListModel: &systemdto.AreaListModel{List: list},
-	}
+	res = &area.ListRes{AreaListModel: &systemdto.AreaListModel{List: list}}
 	return
 }
 
@@ -23,9 +22,7 @@ func (c *ControllerArea) Detail(ctx context.Context, req *area.DetailReq) (res *
 	if err != nil {
 		return nil, err
 	}
-	res = &area.DetailRes{
-		AreaDetailModel: detail,
-	}
+	res = &area.DetailRes{AreaDetailModel: detail}
 	return
 }
 
@@ -34,9 +31,7 @@ func (c *ControllerArea) Tree(ctx context.Context, req *area.TreeReq) (res *area
 	if err != nil {
 		return nil, err
 	}
-	res = &area.TreeRes{
-		List: treeNodes,
-	}
+	res = &area.TreeRes{List: treeNodes}
 	return
 }
 
@@ -45,9 +40,7 @@ func (c *ControllerArea) GetByPid(ctx context.Context, req *area.GetByPidReq) (r
 	if err != nil {
 		return nil, err
 	}
-	res = &area.GetByPidRes{
-		AreaListModel: &systemdto.AreaListModel{List: list},
-	}
+	res = &area.GetByPidRes{AreaListModel: &systemdto.AreaListModel{List: list}}
 	return
 }
 
@@ -56,8 +49,6 @@ func (c *ControllerArea) Cascader(ctx context.Context, req *area.CascaderReq) (r
 	if err != nil {
 		return nil, err
 	}
-	res = &area.CascaderRes{
-		List: list,
-	}
+	res = &area.CascaderRes{List: list}
 	return
 }

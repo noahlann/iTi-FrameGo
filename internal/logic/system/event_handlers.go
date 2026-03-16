@@ -4,15 +4,16 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/casbin"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/model/eventdto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 )
 
@@ -108,7 +109,7 @@ func RegisterPermissionEventHandlers() {
 func HandleSyncRolePermissionToCasbin(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RolePermissionPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "同步角色权限到Casbin: roleCode=%s, roleId=%s", payload.RoleCode, payload.RoleId)
@@ -117,7 +118,7 @@ func HandleSyncRolePermissionToCasbin(ctx context.Context, e *event.Event) error
 	err := casbin.SyncRoleToCasbin(ctx, payload.RoleCode)
 	if err != nil {
 		g.Log().Errorf(ctx, "同步角色权限到Casbin失败: roleCode=%s, error=%v", payload.RoleCode, err)
-		return gerror.Wrapf(err, "同步角色权限到Casbin失败")
+		return errs.Wrap(ierrs.GenericOperationFailed("角色权限同步"), err)
 	}
 
 	g.Log().Infof(ctx, "同步角色权限到Casbin成功: roleCode=%s", payload.RoleCode)
@@ -128,7 +129,7 @@ func HandleSyncRolePermissionToCasbin(ctx context.Context, e *event.Event) error
 func HandleInvalidateUserCacheOnRoleChange(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RolePermissionPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "清除角色相关用户缓存: roleId=%s", payload.RoleId)
@@ -142,7 +143,7 @@ func HandleInvalidateUserCacheOnRoleChange(ctx context.Context, e *event.Event) 
 		Where(dao.SysUserRole.Columns().RoleId, payload.RoleId).
 		Scan(&userRoles)
 	if err != nil {
-		return gerror.Wrap(err, "查询用户角色关联失败")
+		return errs.Wrap(ierrs.GenericQueryFailed("用户角色"), err)
 	}
 
 	// 清除每个用户的会话缓存
@@ -160,7 +161,7 @@ func HandleInvalidateUserCacheOnRoleChange(ctx context.Context, e *event.Event) 
 func HandleWritePermissionAudit(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RolePermissionPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "写入权限审计日志: roleId=%s", payload.RoleId)
@@ -183,7 +184,7 @@ func HandleWritePermissionAudit(ctx context.Context, e *event.Event) error {
 	// 写入审计日志（使用 Record 方法，它会自动处理差异计算、脱敏等）
 	if err := service.SysAuditLog().Record(ctx, auditLog); err != nil {
 		g.Log().Errorf(ctx, "写入权限审计日志失败: %v", err)
-		return gerror.Wrap(err, "写入权限审计日志失败")
+		return errs.Wrap(ierrs.GenericWriteFailed("权限变更审计"), err)
 	}
 
 	g.Log().Infof(ctx, "写入权限审计日志成功: roleId=%s", payload.RoleId)
@@ -194,7 +195,7 @@ func HandleWritePermissionAudit(ctx context.Context, e *event.Event) error {
 func HandleWriteRoleCreatedAudit(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RoleCreatedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "写入角色创建审计日志: roleId=%s", payload.RoleId)
@@ -216,7 +217,7 @@ func HandleWriteRoleCreatedAudit(ctx context.Context, e *event.Event) error {
 	// 写入审计日志
 	if err := service.SysAuditLog().Record(ctx, auditLog); err != nil {
 		g.Log().Errorf(ctx, "写入角色创建审计日志失败: %v", err)
-		return gerror.Wrap(err, "写入角色创建审计日志失败")
+		return errs.Wrap(ierrs.GenericWriteFailed("角色创建审计"), err)
 	}
 
 	g.Log().Infof(ctx, "写入角色创建审计日志成功: roleId=%s", payload.RoleId)
@@ -227,7 +228,7 @@ func HandleWriteRoleCreatedAudit(ctx context.Context, e *event.Event) error {
 func HandleCleanupRoleData(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RoleDeletedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "清理角色数据: roleCode=%s, roleId=%s", payload.RoleCode, payload.RoleId)
@@ -236,7 +237,7 @@ func HandleCleanupRoleData(ctx context.Context, e *event.Event) error {
 	err := casbin.RemoveRoleFromCasbin(ctx, payload.RoleCode)
 	if err != nil {
 		g.Log().Errorf(ctx, "从Casbin删除角色失败: roleCode=%s, error=%v", payload.RoleCode, err)
-		return gerror.Wrapf(err, "从Casbin删除角色失败")
+		return errs.Wrap(ierrs.GenericDeleteFailed("角色Casbin策略"), err)
 	}
 
 	g.Log().Infof(ctx, "清理角色数据成功: roleCode=%s", payload.RoleCode)
@@ -247,7 +248,7 @@ func HandleCleanupRoleData(ctx context.Context, e *event.Event) error {
 func HandleInvalidateUserCacheOnRoleDelete(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RoleDeletedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "清除受影响用户缓存: roleId=%s, affectedUsers=%d", payload.RoleId, len(payload.AffectedUsers))
@@ -267,7 +268,7 @@ func HandleInvalidateUserCacheOnRoleDelete(ctx context.Context, e *event.Event) 
 func HandleWriteRoleDeletedAudit(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RoleDeletedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "写入角色删除审计日志: roleId=%s", payload.RoleId)
@@ -289,7 +290,7 @@ func HandleWriteRoleDeletedAudit(ctx context.Context, e *event.Event) error {
 	// 写入审计日志
 	if err := service.SysAuditLog().Record(ctx, auditLog); err != nil {
 		g.Log().Errorf(ctx, "写入角色删除审计日志失败: %v", err)
-		return gerror.Wrap(err, "写入角色删除审计日志失败")
+		return errs.Wrap(ierrs.GenericWriteFailed("角色删除审计"), err)
 	}
 
 	g.Log().Infof(ctx, "写入角色删除审计日志成功: roleId=%s", payload.RoleId)
@@ -300,7 +301,7 @@ func HandleWriteRoleDeletedAudit(ctx context.Context, e *event.Event) error {
 func HandleInvalidateUserSession(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.UserRoleChangedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "清除用户会话: userId=%s", payload.UserId)
@@ -308,7 +309,7 @@ func HandleInvalidateUserSession(ctx context.Context, e *event.Event) error {
 	// 清除用户会话缓存
 	if err := token.ClearUserSession(ctx, payload.UserId); err != nil {
 		g.Log().Warningf(ctx, "清除用户会话失败: userId=%s, error=%v", payload.UserId, err)
-		return gerror.Wrap(err, "清除用户会话失败")
+		return errs.Wrap(ierrs.GenericOperationFailed("用户会话清理"), err)
 	}
 
 	// 注意：这里可以扩展为强制用户重新登录（清除token等）
@@ -322,7 +323,7 @@ func HandleInvalidateUserSession(ctx context.Context, e *event.Event) error {
 func HandleWriteUserRoleChangedAudit(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.UserRoleChangedPayload)
 	if !ok {
-		return gerror.New("无效的事件载荷类型")
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
 	g.Log().Infof(ctx, "写入用户角色变更审计日志: userId=%s", payload.UserId)
@@ -345,7 +346,7 @@ func HandleWriteUserRoleChangedAudit(ctx context.Context, e *event.Event) error 
 	// 写入审计日志
 	if err := service.SysAuditLog().Record(ctx, auditLog); err != nil {
 		g.Log().Errorf(ctx, "写入用户角色变更审计日志失败: %v", err)
-		return gerror.Wrap(err, "写入用户角色变更审计日志失败")
+		return errs.Wrap(ierrs.GenericWriteFailed("用户角色变更审计"), err)
 	}
 
 	g.Log().Infof(ctx, "写入用户角色变更审计日志成功: userId=%s", payload.UserId)

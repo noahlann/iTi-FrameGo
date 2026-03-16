@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/library/token"
@@ -16,14 +17,15 @@ import (
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/crypto"
+	"iTi-FrameGo/utility/errs"
 	"slices"
 
-	"github.com/gogf/gf/v2/container/glist"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/gogf/gf/v2/util/grand"
+	"github.com/gogf/gf/v2/util/guid"
 	"github.com/gogf/gf/v2/util/gutil"
 )
 
@@ -44,39 +46,49 @@ func init() {
 
 func (s *sSysUser) CheckDuplicated(ctx context.Context, user *systemdto.UserCheckDuplicatedInp) (err error) {
 	var (
-		cols            = dao.SysUser.Columns()
-		userType string = user.Type
+		cols     = dao.SysUser.Columns()
+		userType = user.Type
 	)
 	if !gutil.IsEmpty(user.Id) {
-		// 编辑
 		if gutil.IsEmpty(user.Type) {
 			var tmpUser *entity.SysUser
 			if err = dao.SysUser.Ctx(ctx).
-				Fields(dao.SysUser.Columns().Type).
+				Fields(cols.Type).
 				WherePri(user.Id).
 				Scan(&tmpUser); err != nil {
-				return err
+				return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 			}
-			userType = tmpUser.Type
-		} else {
-			userType = user.Type
+			if tmpUser != nil {
+				userType = tmpUser.Type
+			}
 		}
-
 	}
 
-	exists, err := dao.SysUser.Ctx(ctx).
-		WhereOr(cols.Username, user.Username).
-		WhereOr(cols.Email, user.Email).
-		WhereOr(cols.Phone, user.Phone).
-		Where(cols.Type, userType).
-		WherePri(user.Id).
-		OmitNilWhere().
-		Exist()
-	if err != nil {
-		return err
+	checkExists := func(field string, value *string) (bool, error) {
+		if value == nil || gutil.IsEmpty(*value) {
+			return false, nil
+		}
+		m := dao.SysUser.Ctx(ctx).Where(cols.Type, userType).Where(field, *value)
+		if !gutil.IsEmpty(user.Id) {
+			m = m.WhereNot(cols.Id, user.Id)
+		}
+		return m.Exist()
 	}
-	if exists {
-		return gerror.NewCode(consts.ErrUserUsernameExists)
+
+	if exists, err := checkExists(cols.Username, user.Username); err != nil {
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
+	} else if exists {
+		return errs.New(ierrs.ErrUserUsernameExists)
+	}
+	if exists, err := checkExists(cols.Phone, user.Phone); err != nil {
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
+	} else if exists {
+		return errs.New(ierrs.ErrUserPhoneDuplicated)
+	}
+	if exists, err := checkExists(cols.Email, user.Email); err != nil {
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
+	} else if exists {
+		return errs.New(ierrs.ErrUserEmailDuplicated)
 	}
 	return nil
 }
@@ -99,8 +111,8 @@ func (s *sSysUser) hashPassword(ctx context.Context, password string) string {
 
 func (s *sSysUser) Create(ctx context.Context, in *systemdto.UserCreateInp) (err error) {
 	user := in.SysUser
-	if user.Id != "" {
-		user.Id = ""
+	if user.Id == "" {
+		user.Id = guid.S()
 	}
 
 	// 检查重复性
@@ -111,15 +123,15 @@ func (s *sSysUser) Create(ctx context.Context, in *systemdto.UserCreateInp) (err
 		Phone:    &user.Phone,
 		Email:    &user.Email,
 	}); err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.GenericCreateFailed("用户"), err)
 	}
 
 	// 设置默认密码
 	user.Password = s.hashPassword(ctx, user.Password)
 
 	var userDo *do.SysUser
-	if err = gconv.Struct(user, userDo); err != nil {
-		return err
+	if err = gconv.Struct(user, &userDo); err != nil {
+		return errs.Wrap(ierrs.GenericConvertFailed("用户数据"), err)
 	}
 
 	// 事务保证
@@ -129,60 +141,12 @@ func (s *sSysUser) Create(ctx context.Context, in *systemdto.UserCreateInp) (err
 			Data(userDo).
 			OmitNilData().
 			Insert(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericCreateFailed("用户"), err)
 		}
-		// 关联关系
-		// in.Roles
-		var (
-			roleIds = in.Roles
-			deptIds = in.Depts
-			postIds = in.Posts
-		)
 
-		// 获取默认配置
-		authCfg, err := config.GetAuth(ctx)
-		if err == nil {
-			if len(roleIds) == 0 {
-				roleIds = authCfg.DefaultUserRoleIds
-			}
-			if len(deptIds) == 0 {
-				deptIds = authCfg.DefaultUserDepts
-			}
-			if len(postIds) == 0 {
-				postIds = authCfg.DefaultUserPosts
-			}
-		}
-		userRoles := glist.NewT[*do.SysUserRole]()
-		for _, roleId := range roleIds {
-			userRoles.PushBack(&do.SysUserRole{
-				UserId: userDo.Id,
-				RoleId: roleId,
-			})
-		}
-		if _, err = dao.SysUserRole.Ctx(ctx).TX(tx).Data(userRoles).Insert(); err != nil {
-			return err
-		}
-		// in.Depts
-		userDepts := glist.NewT[*do.SysUserDept]()
-		for _, id := range deptIds {
-			userDepts.PushBack(&do.SysUserDept{
-				UserId: userDo.Id,
-				DeptId: id,
-			})
-		}
-		if _, err = dao.SysUserDept.Ctx(ctx).TX(tx).Data(userDepts).Insert(); err != nil {
-			return err
-		}
-		// in.Posts
-		userPosts := glist.NewT[*do.SysUserPost]()
-		for _, id := range postIds {
-			userPosts.PushBack(&do.SysUserPost{
-				UserId: userDo.Id,
-				PostId: id,
-			})
-		}
-		if _, err = dao.SysUserPost.Ctx(ctx).TX(tx).Data(userPosts).Insert(); err != nil {
-			return err
+		roleIds, deptIds, postIds := s.resolveUserRelationIDs(ctx, in.Roles, in.Depts, in.Posts)
+		if err = s.applyUserRelations(ctx, tx, user.Id, roleIds, deptIds, postIds); err != nil {
+			return errs.WrapIfNoCode(ierrs.GenericCreateFailed("用户"), err)
 		}
 		return nil
 	})
@@ -190,7 +154,7 @@ func (s *sSysUser) Create(ctx context.Context, in *systemdto.UserCreateInp) (err
 
 func (s *sSysUser) Update(ctx context.Context, in *systemdto.UserUpdateInp) (err error) {
 	if in.Id == "" {
-		return gerror.NewCode(gcode.CodeInvalidParameter)
+		return errs.New(ierrs.ErrUserIdRequired)
 	}
 
 	// 检查重复性
@@ -201,7 +165,7 @@ func (s *sSysUser) Update(ctx context.Context, in *systemdto.UserUpdateInp) (err
 		Phone:    in.Phone,
 		Email:    in.Email,
 	}); err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.GenericUpdateFailed("用户"), err)
 	}
 
 	// 修改密码
@@ -212,7 +176,7 @@ func (s *sSysUser) Update(ctx context.Context, in *systemdto.UserUpdateInp) (err
 
 	var userDo *do.SysUser
 	if err = gconv.Struct(in, &userDo); err != nil {
-		return
+		return errs.Wrap(ierrs.GenericConvertFailed("用户数据"), err)
 	}
 
 	return dao.SysUser.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -221,7 +185,7 @@ func (s *sSysUser) Update(ctx context.Context, in *systemdto.UserUpdateInp) (err
 			WherePri(userDo.Id).
 			OmitNil().
 			Update(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 
 		// 更新关系
@@ -230,15 +194,15 @@ func (s *sSysUser) Update(ctx context.Context, in *systemdto.UserUpdateInp) (err
 
 		// roles
 		if err = s.UpdateUserRoles(ctx, tx, gconv.String(userDo.Id), in.Roles); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.GenericUpdateFailed("用户"), err)
 		}
 		// depts
 		if err = s.UpdateUserDepts(ctx, tx, gconv.String(userDo.Id), in.Depts); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.GenericUpdateFailed("用户"), err)
 		}
 		// posts
 		if err = s.UpdateUserPosts(ctx, tx, gconv.String(userDo.Id), in.Posts); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.GenericUpdateFailed("用户"), err)
 		}
 
 		return nil
@@ -294,6 +258,9 @@ func (s *sSysUser) ListOrPage(ctx context.Context, in *systemdto.SysUserQueryInp
 	} else {
 		err = mods.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
+	}
 	res = new(systemdto.UserListModel)
 	res.List = list
 	return
@@ -305,22 +272,25 @@ func (s *sSysUser) Delete(ctx context.Context, in *basedto.IdsInp) (err error) {
 		if _, err = dao.SysUserRole.Ctx(ctx).TX(tx).
 			WhereIn(dao.SysUserRole.Columns().UserId, in.Ids).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericDeleteFailed("用户"), err)
 		}
 		if _, err = dao.SysUserDept.Ctx(ctx).TX(tx).
 			WhereIn(dao.SysUserDept.Columns().UserId, in.Ids).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericDeleteFailed("用户"), err)
 		}
 		if _, err = dao.SysUserPost.Ctx(ctx).TX(tx).
 			WhereIn(dao.SysUserPost.Columns().UserId, in.Ids).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericDeleteFailed("用户"), err)
 		}
 
 		// 删除用户
 		_, err = dao.SysUser.Ctx(ctx).TX(tx).WhereIn(dao.SysUser.Columns().Id, in.Ids).Delete()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.GenericDeleteFailed("用户"), err)
+		}
+		return nil
 	})
 }
 
@@ -329,10 +299,10 @@ func (s *sSysUser) ResetOrModifyPassword(ctx context.Context, in *apidto.ResetOr
 	// 检查用户存在性
 	var user *entity.SysUser
 	if err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Scan(&user); err != nil {
-		return
+		return "", errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	}
 	if user == nil {
-		return "", gerror.NewCode(consts.ErrUserNotFound)
+		return "", errs.New(ierrs.ErrUserNotFound)
 	}
 
 	if !gutil.IsEmpty(in.Code) {
@@ -360,14 +330,14 @@ func (s *sSysUser) ResetOrModifyPassword(ctx context.Context, in *apidto.ResetOr
 	if !gutil.IsEmpty(in.OldPassword) {
 		// 旧密码不为空，则需要进行验证
 		if ok, err := crypto.VerifyPassword(*in.OldPassword, user.Password); err != nil {
-			return "", err
+			return "", errs.Wrap(ierrs.GenericUpdateFailed("用户密码"), err)
 		} else if !ok {
-			return "", gerror.NewCode(consts.ErrUserPasswordErr)
+			return "", errs.New(ierrs.ErrUserPasswordErr)
 		}
 	}
 	// 验证码和旧密码同时为空，不允许修改密码
 	if gutil.IsEmpty(in.Code) && gutil.IsEmpty(in.OldPassword) {
-		return "", gerror.NewCode(gcode.CodeInvalidParameter)
+		return "", errs.New(ierrs.ErrUserPasswordVerifyReq)
 	}
 	if gutil.IsEmpty(in.NewPassword) {
 		// 自动生成新密码
@@ -377,6 +347,9 @@ func (s *sSysUser) ResetOrModifyPassword(ctx context.Context, in *apidto.ResetOr
 	}
 
 	_, err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Data(dao.SysUser.Columns().Password, newPassword).Update()
+	if err != nil {
+		return "", errs.Wrap(ierrs.GenericUpdateFailed("用户密码"), err)
+	}
 	return
 }
 
@@ -384,10 +357,10 @@ func (s *sSysUser) BindPhone(ctx context.Context, in *apidto.PhoneCodeInp) (err 
 	// 检查用户存在性
 	var user *entity.SysUser
 	if err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Scan(&user); err != nil {
-		return
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	}
 	if user == nil {
-		return gerror.NewCode(consts.ErrUserNotFound)
+		return errs.New(ierrs.ErrUserNotFound)
 	}
 	// 检查验证码
 	if err = service.SysSms().VerifyCode(ctx, &commondto.VerifySmsCodeInp{
@@ -399,17 +372,20 @@ func (s *sSysUser) BindPhone(ctx context.Context, in *apidto.PhoneCodeInp) (err 
 	}
 	// 检查用户是否已绑定
 	if user.Phone != "" {
-		return gerror.NewCode(consts.ErrUserPhoneBindExists)
+		return errs.New(ierrs.ErrUserPhoneBindExists)
 	}
 	// 检查是否重复
 	if exists, err := dao.SysUser.Ctx(ctx).Where(dao.SysUser.Columns().Phone, in.Phone).Exist(); err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	} else if exists {
-		return gerror.NewCode(consts.ErrUserPhoneDuplicated)
+		return errs.New(ierrs.ErrUserPhoneDuplicated)
 	}
 
 	// 修改
 	_, err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Data(dao.SysUser.Columns().Phone, in.Phone).Update()
+	if err != nil {
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户手机号绑定"), err)
+	}
 	return
 }
 
@@ -417,10 +393,10 @@ func (s *sSysUser) BindEmail(ctx context.Context, in *apidto.EmailCodeInp) (err 
 	// 检查用户存在性
 	var user *entity.SysUser
 	if err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Scan(&user); err != nil {
-		return
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	}
 	if user == nil {
-		return gerror.NewCode(consts.ErrUserNotFound)
+		return errs.New(ierrs.ErrUserNotFound)
 	}
 	// 检查验证码
 	if err = service.SysEms().VerifyCode(ctx, &commondto.VerifyEmsCodeInp{
@@ -432,17 +408,20 @@ func (s *sSysUser) BindEmail(ctx context.Context, in *apidto.EmailCodeInp) (err 
 	}
 	// 检查用户是否已绑定
 	if user.Email != "" {
-		return gerror.NewCode(consts.ErrUserEmailBindExists)
+		return errs.New(ierrs.ErrUserEmailBindExists)
 	}
 	// 检查是否重复
 	if exists, err := dao.SysUser.Ctx(ctx).Where(dao.SysUser.Columns().Email, in.Email).Exist(); err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	} else if exists {
-		return gerror.NewCode(consts.ErrUserEmailDuplicated)
+		return errs.New(ierrs.ErrUserEmailDuplicated)
 	}
 
 	// 修改
 	_, err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Data(dao.SysUser.Columns().Email, in.Email).Update()
+	if err != nil {
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户邮箱绑定"), err)
+	}
 	return
 }
 
@@ -450,10 +429,10 @@ func (s *sSysUser) BindSocial(ctx context.Context, in *apidto.BindSocialInp) (er
 	// 检查用户存在性
 	var user *entity.SysUser
 	if err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Scan(&user); err != nil {
-		return
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 	}
 	if user == nil {
-		return gerror.NewCode(consts.ErrUserNotFound)
+		return errs.New(ierrs.ErrUserNotFound)
 	}
 	// 检查社交账号存在性
 	var userSocial *entity.SysUserSocial
@@ -461,13 +440,31 @@ func (s *sSysUser) BindSocial(ctx context.Context, in *apidto.BindSocialInp) (er
 		Where(dao.SysUserSocial.Columns().UserId, in.Id).
 		Where(dao.SysUserSocial.Columns().Provider, in.Provider).
 		Scan(&userSocial); err != nil {
-		return
+		return errs.Wrap(ierrs.GenericQueryFailed("用户社交账号"), err)
 	}
 	if userSocial != nil {
-		return gerror.NewCode(consts.ErrUserSocialExists)
+		return errs.New(ierrs.ErrUserSocialExists)
 	}
 	// 社交登录，换取token，获取用户信息，绑定社交信息
-	return
+	return gerror.NewCode(gcode.CodeNotImplemented)
+}
+
+func (s *sSysUser) UnbindSocial(ctx context.Context, in *apidto.UnbindSocialInp) (err error) {
+	var user *entity.SysUser
+	if err = dao.SysUser.Ctx(ctx).WherePri(in.Id).Scan(&user); err != nil {
+		return errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
+	}
+	if user == nil {
+		return errs.New(ierrs.ErrUserNotFound)
+	}
+	_, err = dao.SysUserSocial.Ctx(ctx).
+		Where(dao.SysUserSocial.Columns().UserId, in.Id).
+		Where(dao.SysUserSocial.Columns().Provider, in.Provider).
+		Delete()
+	if err != nil {
+		return errs.Wrap(ierrs.GenericDeleteFailed("用户社交账号"), err)
+	}
+	return nil
 }
 
 // 获取完整用户信息
@@ -485,7 +482,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 		// 用户主表数据
 		err = dao.SysUser.Ctx(ctx).WherePri(w).Scan(&ret)
 		if err != nil {
-			err = gerror.Wrap(err, "查询用户数据失败")
+			err = errs.Wrap(ierrs.GenericQueryFailed("用户"), err)
 			return
 		}
 	case *entity.SysUser:
@@ -503,7 +500,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 		Where(dao.SysUserRole.Columns().UserId, ret.Id).
 		Scan(&ret.Roles)
 	if err != nil {
-		err = gerror.Wrap(err, "查询用户角色信息失败")
+		err = errs.Wrap(ierrs.GenericQueryFailed("用户角色"), err)
 		return
 	}
 
@@ -515,7 +512,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 		Where(dao.SysUserDept.Columns().UserId, ret.Id).
 		Scan(&ret.Depts)
 	if err != nil {
-		err = gerror.Wrap(err, "查询用户部门信息失败")
+		err = errs.Wrap(ierrs.GenericQueryFailed("用户部门"), err)
 		return
 	}
 
@@ -527,7 +524,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 		Where(dao.SysUserPost.Columns().UserId, ret.Id).
 		Scan(&ret.Posts)
 	if err != nil {
-		err = gerror.Wrap(err, "查询用户岗位信息失败")
+		err = errs.Wrap(ierrs.GenericQueryFailed("用户岗位"), err)
 		return
 	}
 
@@ -536,7 +533,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 		Where(dao.SysUserSocial.Columns().UserId, ret.Id).
 		Scan(&ret.Socials)
 	if err != nil {
-		err = gerror.Wrap(err, "查询用户社交信息失败")
+		err = errs.Wrap(ierrs.GenericQueryFailed("用户社交账号"), err)
 		return
 	}
 
@@ -549,7 +546,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 	// 通过角色继承功能获取所有角色（包括祖先角色）
 	allRoles, err := service.SysRole().GetAllRolesByIds(ctx, directRoleIds)
 	if err != nil {
-		err = gerror.Wrap(err, "查询角色继承信息失败")
+		err = errs.Wrap(ierrs.GenericQueryFailed("用户角色继承关系"), err)
 		return
 	}
 
@@ -592,7 +589,7 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 	if opt.WithAttributes {
 		ret.Attributes, err = service.SysUserAttribute().GetUserAttributes(ctx, ret.Id)
 		if err != nil {
-			err = gerror.Wrap(err, "查询用户属性信息失败")
+			err = errs.Wrap(ierrs.GenericQueryFailed("用户属性"), err)
 			return
 		}
 	}

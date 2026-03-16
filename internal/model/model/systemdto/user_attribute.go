@@ -32,7 +32,7 @@ type UserAttributeCreateInp struct {
 
 // 用户属性更新输入参数
 type UserAttributeUpdateInp struct {
-	Id          string  `json:"id" v:"required" dc:"属性ID"`
+	Id          string  `json:"id" p:"id" v:"required" dc:"属性ID"`
 	AttrValue   *string `json:"attrValue" dc:"属性值"`
 	AttrType    *string `json:"attrType" dc:"值类型"`
 	Description *string `json:"description" dc:"属性描述"`

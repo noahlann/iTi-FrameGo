@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
@@ -12,10 +13,10 @@ import (
 	"iTi-FrameGo/internal/model/model/eventdto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/container/gset"
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/text/gstr"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -77,6 +78,9 @@ func (s *sSysRole) ListOrPage(ctx context.Context, in *systemdto.RoleQueryInp) (
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysRoleListQueryFailed, err)
+	}
 
 	return
 }
@@ -85,7 +89,7 @@ func (s *sSysRole) ListOrPage(ctx context.Context, in *systemdto.RoleQueryInp) (
 func (s *sSysRole) Detail(ctx context.Context, id string) (res *systemdto.RoleDetailModel, err error) {
 	role, err := s.GetRoleById(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	res = &systemdto.RoleDetailModel{
@@ -137,10 +141,10 @@ func (s *sSysRole) Create(ctx context.Context, in *systemdto.RoleCreateInp) erro
 		Where(dao.SysRole.Columns().Code, in.Code).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查角色编码失败")
+		return errs.Wrap(ierrs.ErrSysRoleCodeCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("角色编码已存在")
+		return errs.New(ierrs.ErrSysRoleCodeExists)
 	}
 
 	// 构建角色数据
@@ -163,14 +167,14 @@ func (s *sSysRole) Create(ctx context.Context, in *systemdto.RoleCreateInp) erro
 	// 创建角色
 	err = s.CreateRole(ctx, role)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleCreateFailed, err)
 	}
 
 	// 关联菜单
 	if len(in.MenuIds) > 0 {
 		err = s.updateRoleMenus(ctx, gconv.String(role.Id), in.MenuIds)
 		if err != nil {
-			return gerror.Wrap(err, "关联菜单失败")
+			return errs.Wrap(ierrs.ErrSysRoleMenuRelationCreateFailed, err)
 		}
 	}
 
@@ -178,7 +182,7 @@ func (s *sSysRole) Create(ctx context.Context, in *systemdto.RoleCreateInp) erro
 	if len(in.ResourceCodes) > 0 {
 		err = s.updateRoleResources(ctx, gconv.String(role.Id), in.ResourceCodes)
 		if err != nil {
-			return gerror.Wrap(err, "关联资源权限失败")
+			return errs.Wrap(ierrs.ErrSysRoleResourceRelationCreateFailed, err)
 		}
 	}
 
@@ -194,10 +198,10 @@ func (s *sSysRole) Update(ctx context.Context, in *systemdto.RoleUpdateInp) erro
 			WhereNot(dao.SysRole.Columns().Id, in.Id).
 			Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查角色编码失败")
+			return errs.Wrap(ierrs.ErrSysRoleCodeCheckFailed, err)
 		}
 		if exists {
-			return gerror.New("角色编码已存在")
+			return errs.New(ierrs.ErrSysRoleCodeExists)
 		}
 	}
 
@@ -216,14 +220,14 @@ func (s *sSysRole) Update(ctx context.Context, in *systemdto.RoleUpdateInp) erro
 	// 更新角色
 	err := s.UpdateRole(ctx, in.Id, role)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 	}
 
 	// 更新菜单关联
 	if in.MenuIds != nil {
 		err = s.updateRoleMenus(ctx, in.Id, in.MenuIds)
 		if err != nil {
-			return gerror.Wrap(err, "更新菜单关联失败")
+			return errs.Wrap(ierrs.ErrSysRoleMenuRelationUpdateFailed, err)
 		}
 	}
 
@@ -231,7 +235,7 @@ func (s *sSysRole) Update(ctx context.Context, in *systemdto.RoleUpdateInp) erro
 	if in.ResourceCodes != nil {
 		err = s.updateRoleResources(ctx, in.Id, in.ResourceCodes)
 		if err != nil {
-			return gerror.Wrap(err, "更新资源权限关联失败")
+			return errs.Wrap(ierrs.ErrSysRoleResourceRelationUpdateFailed, err)
 		}
 	}
 
@@ -241,13 +245,13 @@ func (s *sSysRole) Update(ctx context.Context, in *systemdto.RoleUpdateInp) erro
 // Delete 删除角色
 func (s *sSysRole) Delete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的角色")
+		return errs.New(ierrs.ErrSysRoleDeleteSelectionRequired)
 	}
 
 	for _, id := range ids {
 		err := s.DeleteRole(ctx, id)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 		}
 	}
 
@@ -260,7 +264,10 @@ func (s *sSysRole) Status(ctx context.Context, in *systemdto.RoleStatusInp) erro
 		Data(dao.SysRole.Columns().Status, in.Status).
 		WherePri(in.Id).
 		Update()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysRoleStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // CheckCode 检查角色编码是否重复
@@ -274,10 +281,10 @@ func (s *sSysRole) CheckCode(ctx context.Context, in *systemdto.RoleCheckCodeInp
 
 	exists, err := mod.Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查角色编码失败")
+		return errs.Wrap(ierrs.ErrSysRoleCodeCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("角色编码已存在")
+		return errs.New(ierrs.ErrSysRoleCodeExists)
 	}
 
 	return nil
@@ -291,7 +298,7 @@ func (s *sSysRole) updateRoleMenus(ctx context.Context, roleId string, menuIds [
 			Where(dao.SysRoleMenu.Columns().RoleId, roleId).
 			Delete()
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
 		}
 
 		// 添加新的关联
@@ -305,7 +312,7 @@ func (s *sSysRole) updateRoleMenus(ctx context.Context, roleId string, menuIds [
 			}
 			_, err = dao.SysRoleMenu.Ctx(ctx).TX(tx).Data(data).Insert()
 			if err != nil {
-				return err
+				return errs.Wrap(ierrs.ErrSysRoleRebuildFailed, err)
 			}
 		}
 
@@ -321,7 +328,7 @@ func (s *sSysRole) updateRoleResources(ctx context.Context, roleId string, resou
 			Where(dao.SysRoleResource.Columns().RoleId, roleId).
 			Delete()
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
 		}
 
 		// 添加新的关联
@@ -335,7 +342,7 @@ func (s *sSysRole) updateRoleResources(ctx context.Context, roleId string, resou
 			}
 			_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).Data(data).Insert()
 			if err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
 			}
 		}
 
@@ -348,40 +355,44 @@ func (s *sSysRole) GetRoleById(ctx context.Context, roleId string) (*entity.SysR
 	var role *entity.SysRole
 	err := dao.SysRole.Ctx(ctx).WherePri(roleId).Scan(&role)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询角色失败")
+		return nil, errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
 	}
 	if role == nil {
-		return nil, gerror.New("角色不存在")
+		return nil, errs.New(ierrs.ErrSysRoleNotFound)
 	}
 	return role, nil
 }
 
 // CreateRole 创建角色
 func (s *sSysRole) CreateRole(ctx context.Context, role *do.SysRole) error {
-	return dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err := dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 验证层级
 		if err := s.validateLevel(ctx, gconv.String(role.ParentId)); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleCreateFailed, err)
 		}
 
 		// 计算层级信息
 		if err := s.calculateHierarchy(ctx, role); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleCreateFailed, err)
 		}
 
 		// 插入角色
 		_, err := dao.SysRole.Ctx(ctx).TX(tx).Data(role).Insert()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysRoleCreateFailed, err)
+		}
+		return nil
 	})
+	return errs.WrapIfNoCode(ierrs.ErrSysRoleCreateFailed, err)
 }
 
 // UpdateRole 更新角色
 func (s *sSysRole) UpdateRole(ctx context.Context, roleId string, role *do.SysRole) error {
-	return dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err := dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 获取原角色信息
 		oldRole, err := s.GetRoleById(ctx, roleId)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 		}
 
 		// 如果修改了父角色
@@ -390,22 +401,22 @@ func (s *sSysRole) UpdateRole(ctx context.Context, roleId string, role *do.SysRo
 
 			// 检查循环引用
 			if err := s.checkCircularReference(ctx, roleId, newParentId); err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 			}
 
 			// 检查子树深度
 			if err := s.checkSubtreeDepth(ctx, roleId, newParentId); err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 			}
 
 			// 重新计算层级信息
 			if err := s.calculateHierarchy(ctx, role); err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 			}
 
 			// 更新角色
 			if _, err := dao.SysRole.Ctx(ctx).TX(tx).Data(role).WherePri(roleId).OmitNil().Update(); err != nil {
-				return err
+				return errs.Wrap(ierrs.ErrSysRoleUpdateFailed, err)
 			}
 
 			// 重建子树
@@ -414,8 +425,12 @@ func (s *sSysRole) UpdateRole(ctx context.Context, roleId string, role *do.SysRo
 
 		// 未修改父角色，直接更新
 		_, err = dao.SysRole.Ctx(ctx).TX(tx).Data(role).WherePri(roleId).OmitNil().Update()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysRoleUpdateFailed, err)
+		}
+		return nil
 	})
+	return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 }
 
 // DeleteRole 删除角色
@@ -423,19 +438,19 @@ func (s *sSysRole) DeleteRole(ctx context.Context, roleId string) error {
 	// 获取角色信息
 	role, err := s.GetRoleById(ctx, roleId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 	}
 
 	// 获取角色配置
 	roleCfg, err := config.GetRole(ctx)
 	if err != nil {
-		return gerror.Wrap(err, "获取角色配置失败")
+		return errs.Wrap(ierrs.ErrSysRoleConfigGetFailed, err)
 	}
 
 	// 检查是否有子角色
 	hasChildren, err := s.hasChildren(ctx, roleId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 	}
 
 	var affectedRoles []string
@@ -445,19 +460,19 @@ func (s *sSysRole) DeleteRole(ctx context.Context, roleId string) error {
 	if hasChildren {
 		switch roleCfg.DeleteStrategy {
 		case "forbid":
-			return gerror.New("该角色存在子角色，无法删除")
+			return errs.New(ierrs.ErrSysRoleChildrenExists)
 		case "cascade":
 			// 获取所有子孙角色
 			descendants, err := s.getAllDescendants(ctx, roleId)
 			if err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 			}
 			for _, desc := range descendants {
 				affectedRoles = append(affectedRoles, desc.Id)
 			}
 			err = s.cascadeDelete(ctx, roleId)
 			if err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 			}
 		case "promote":
 			// 获取直接子角色
@@ -466,23 +481,23 @@ func (s *sSysRole) DeleteRole(ctx context.Context, roleId string) error {
 				Where(dao.SysRole.Columns().ParentId, roleId).
 				Scan(&children)
 			if err != nil {
-				return err
+				return errs.Wrap(ierrs.ErrSysRolePromoteFailed, err)
 			}
 			for _, child := range children {
 				affectedRoles = append(affectedRoles, child.Id)
 			}
 			err = s.promoteAndDelete(ctx, roleId)
 			if err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 			}
 		default:
-			return gerror.New("未知的删除策略")
+			return errs.New(ierrs.ErrSysRoleDeleteStrategyInvalid)
 		}
 	} else {
 		// 没有子角色，直接删除
 		err = s.directDelete(ctx, roleId)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 		}
 	}
 
@@ -525,7 +540,7 @@ func (s *sSysRole) DeleteRole(ctx context.Context, roleId string) error {
 	result, err := event.PublishSync(consts.EventRoleDeleted, payload, event.WithContext(ctx))
 	if err != nil {
 		g.Log().Errorf(ctx, "发布角色删除事件失败: %v", err)
-		return gerror.Wrap(err, "发布角色删除事件失败")
+		return errs.Wrap(ierrs.ErrSysRoleDeleteEventPublishFailed, err)
 	}
 
 	// 检查事件处理结果
@@ -553,21 +568,24 @@ func (s *sSysRole) GetAllRolesByIds(ctx context.Context, roleIds []string) ([]*e
 	// 获取角色配置
 	roleCfg, err := config.GetRole(ctx)
 	if err != nil {
-		return nil, gerror.Wrap(err, "获取角色配置失败")
+		return nil, errs.Wrap(ierrs.ErrSysRoleConfigGetFailed, err)
 	}
 
 	if !roleCfg.InheritEnabled {
 		// 未启用继承，只返回直接角色
 		var roles []*entity.SysRole
 		err = dao.SysRole.Ctx(ctx).WhereIn(dao.SysRole.Columns().Id, roleIds).Scan(&roles)
-		return roles, err
+		if err != nil {
+			return nil, errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
+		}
+		return roles, nil
 	}
 
 	// 查询这些角色的信息（包含 ancestors）
 	var roles []*entity.SysRole
 	err = dao.SysRole.Ctx(ctx).WhereIn(dao.SysRole.Columns().Id, roleIds).Scan(&roles)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 收集所有角色ID（直接角色 + 祖先角色）
@@ -592,8 +610,11 @@ func (s *sSysRole) GetAllRolesByIds(ctx context.Context, roleIds []string) ([]*e
 		WhereIn(dao.SysRole.Columns().Id, allRoleIds.Slice()).
 		Where(dao.SysRole.Columns().Status, 1). // 只要启用的角色
 		Scan(&allRoles)
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
+	}
 
-	return allRoles, err
+	return allRoles, nil
 }
 
 // validateLevel 验证层级是否超限
@@ -605,18 +626,18 @@ func (s *sSysRole) validateLevel(ctx context.Context, parentId string) error {
 	// 获取角色配置
 	roleCfg, err := config.GetRole(ctx)
 	if err != nil {
-		return gerror.Wrap(err, "获取角色配置失败")
+		return errs.Wrap(ierrs.ErrSysRoleConfigGetFailed, err)
 	}
 
 	// 获取父角色信息
 	parent, err := s.GetRoleById(ctx, parentId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 检查父角色层级
 	if parent.Level >= roleCfg.MaxInheritLevel {
-		return gerror.Newf("父角色已达最大层级 %d，无法添加子角色", roleCfg.MaxInheritLevel)
+		return errs.New(ierrs.ErrSysRoleMaxLevelReached)
 	}
 
 	return nil
@@ -629,13 +650,13 @@ func (s *sSysRole) checkCircularReference(ctx context.Context, roleId, parentId 
 	}
 
 	if roleId == parentId {
-		return gerror.New("不能将自己设为父角色")
+		return errs.New(ierrs.ErrSysRoleSelfParentInvalid)
 	}
 
 	// 获取父角色的祖先列表
 	parent, err := s.GetRoleById(ctx, parentId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 检查 roleId 是否在父角色的祖先链中
@@ -643,14 +664,14 @@ func (s *sSysRole) checkCircularReference(ctx context.Context, roleId, parentId 
 		ancestorIds := gstr.Split(parent.Ancestors, ",")
 		for _, ancestorId := range ancestorIds {
 			if ancestorId == roleId {
-				return gerror.New("不能形成循环引用")
+				return errs.New(ierrs.ErrSysRoleCircularInvalid)
 			}
 		}
 	}
 
 	// 检查父角色ID本身
 	if parent.Id == roleId {
-		return gerror.New("不能形成循环引用")
+		return errs.New(ierrs.ErrSysRoleCircularInvalid)
 	}
 
 	return nil
@@ -661,13 +682,13 @@ func (s *sSysRole) checkSubtreeDepth(ctx context.Context, roleId, newParentId st
 	// 获取角色配置
 	roleCfg, err := config.GetRole(ctx)
 	if err != nil {
-		return gerror.Wrap(err, "获取角色配置失败")
+		return errs.Wrap(ierrs.ErrSysRoleConfigGetFailed, err)
 	}
 
 	// 获取当前角色的子树最大深度
 	maxDepth, err := s.getSubtreeMaxDepth(ctx, roleId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 获取新父角色的层级
@@ -675,7 +696,7 @@ func (s *sSysRole) checkSubtreeDepth(ctx context.Context, roleId, newParentId st
 	if newParentId != "" {
 		parent, err := s.GetRoleById(ctx, newParentId)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 		}
 		newParentLevel = parent.Level
 	}
@@ -683,7 +704,7 @@ func (s *sSysRole) checkSubtreeDepth(ctx context.Context, roleId, newParentId st
 	// 新层级 = 新父层级 + 1 + 子树深度
 	newLevel := newParentLevel + 1 + maxDepth
 	if newLevel > roleCfg.MaxInheritLevel {
-		return gerror.Newf("修改后将超过最大层级 %d（当前子树深度：%d）", roleCfg.MaxInheritLevel, maxDepth)
+		return errs.New(ierrs.ErrSysRoleSubtreeDepthExceeded)
 	}
 
 	return nil
@@ -704,7 +725,7 @@ func (s *sSysRole) calculateHierarchy(ctx context.Context, role *do.SysRole) err
 	// 获取父角色信息
 	parent, err := s.GetRoleById(ctx, parentId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 计算层级
@@ -728,7 +749,7 @@ func (s *sSysRole) rebuildSubtree(ctx context.Context, tx gdb.TX, roleId string)
 	// 获取当前角色信息
 	currentRole, err := s.GetRoleById(ctx, roleId)
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
 	}
 
 	// 获取所有子角色
@@ -737,7 +758,7 @@ func (s *sSysRole) rebuildSubtree(ctx context.Context, tx gdb.TX, roleId string)
 		Where(dao.SysRole.Columns().ParentId, roleId).
 		Scan(&children)
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.ErrSysRoleRebuildFailed, err)
 	}
 
 	// 递归更新每个子角色
@@ -762,12 +783,12 @@ func (s *sSysRole) rebuildSubtree(ctx context.Context, tx gdb.TX, roleId string)
 			WherePri(child.Id).
 			Update()
 		if err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRoleRebuildFailed, err)
 		}
 
 		// 递归更新子角色的子树
 		if err = s.rebuildSubtree(ctx, tx, child.Id); err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
 		}
 	}
 
@@ -779,7 +800,10 @@ func (s *sSysRole) hasChildren(ctx context.Context, roleId string) (bool, error)
 	count, err := dao.SysRole.Ctx(ctx).
 		Where(dao.SysRole.Columns().ParentId, roleId).
 		Count()
-	return count > 0, err
+	if err != nil {
+		return false, errs.Wrap(ierrs.ErrSysRoleChildrenCheckFailed, err)
+	}
+	return count > 0, nil
 }
 
 // getSubtreeMaxDepth 获取子树最大深度
@@ -797,7 +821,7 @@ func (s *sSysRole) getSubtreeMaxDepth(ctx context.Context, roleId string) (int, 
 		WhereNot(dao.SysRole.Columns().Id, roleId).
 		Scan(&descendants)
 	if err != nil {
-		return 0, err
+		return 0, errs.Wrap(ierrs.ErrSysRoleDescendantsQueryFailed, err)
 	}
 
 	if len(descendants) == 0 {
@@ -820,7 +844,7 @@ func (s *sSysRole) getAllDescendants(ctx context.Context, roleId string) ([]*ent
 	// 获取当前角色
 	currentRole, err := s.GetRoleById(ctx, roleId)
 	if err != nil {
-		return nil, err
+		return nil, errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	// 查询所有子孙角色
@@ -829,40 +853,47 @@ func (s *sSysRole) getAllDescendants(ctx context.Context, roleId string) ([]*ent
 		WhereLike(dao.SysRole.Columns().Path, currentRole.Path+"%").
 		WhereNot(dao.SysRole.Columns().Id, roleId).
 		Scan(&descendants)
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysRoleDescendantsQueryFailed, err)
+	}
 
-	return descendants, err
+	return descendants, nil
 }
 
 // directDelete 直接删除角色
 func (s *sSysRole) directDelete(ctx context.Context, roleId string) error {
-	return dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err := dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 删除角色关联关系
 		if _, err := dao.SysUserRole.Ctx(ctx).TX(tx).
 			Where(dao.SysUserRole.Columns().RoleId, roleId).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRoleUserRelationDeleteFailed, err)
 		}
 
 		// 删除角色权限
 		if _, err := dao.SysRoleResource.Ctx(ctx).TX(tx).
 			Where(dao.SysRoleResource.Columns().RoleId, roleId).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRolePermissionDeleteFailed, err)
 		}
 
 		// 删除角色
 		_, err := dao.SysRole.Ctx(ctx).TX(tx).WherePri(roleId).Delete()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysRoleDeleteFailed, err)
+		}
+		return nil
 	})
+	return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 }
 
 // cascadeDelete 级联删除
 func (s *sSysRole) cascadeDelete(ctx context.Context, roleId string) error {
-	return dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err := dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 获取所有子孙角色
 		descendants, err := s.getAllDescendants(ctx, roleId)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 		}
 
 		// 收集所有要删除的角色ID
@@ -875,29 +906,33 @@ func (s *sSysRole) cascadeDelete(ctx context.Context, roleId string) error {
 		if _, err := dao.SysUserRole.Ctx(ctx).TX(tx).
 			WhereIn(dao.SysUserRole.Columns().RoleId, allRoleIds).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRoleUserRelationDeleteFailed, err)
 		}
 
 		// 删除所有角色的权限
 		if _, err := dao.SysRoleResource.Ctx(ctx).TX(tx).
 			WhereIn(dao.SysRoleResource.Columns().RoleId, allRoleIds).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRolePermissionDeleteFailed, err)
 		}
 
 		// 删除所有角色
 		_, err = dao.SysRole.Ctx(ctx).TX(tx).WhereIn(dao.SysRole.Columns().Id, allRoleIds).Delete()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysRoleDeleteFailed, err)
+		}
+		return nil
 	})
+	return errs.WrapIfNoCode(ierrs.ErrSysRoleDeleteFailed, err)
 }
 
 // promoteAndDelete 提升子角色后删除
 func (s *sSysRole) promoteAndDelete(ctx context.Context, roleId string) error {
-	return dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err := dao.SysRole.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 获取当前角色
 		currentRole, err := s.GetRoleById(ctx, roleId)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.ErrSysRolePromoteFailed, err)
 		}
 
 		// 获取直接子角色
@@ -906,7 +941,7 @@ func (s *sSysRole) promoteAndDelete(ctx context.Context, roleId string) error {
 			Where(dao.SysRole.Columns().ParentId, roleId).
 			Scan(&children)
 		if err != nil {
-			return err
+			return errs.Wrap(ierrs.ErrSysRolePromoteFailed, err)
 		}
 
 		// 将子角色提升到父级
@@ -916,16 +951,17 @@ func (s *sSysRole) promoteAndDelete(ctx context.Context, roleId string) error {
 				WherePri(child.Id).
 				Update()
 			if err != nil {
-				return err
+				return errs.Wrap(ierrs.ErrSysRolePromoteFailed, err)
 			}
 
 			// 重建子角色的子树
 			if err = s.rebuildSubtree(ctx, tx, child.Id); err != nil {
-				return err
+				return errs.WrapIfNoCode(ierrs.ErrSysRolePromoteFailed, err)
 			}
 		}
 
 		// 删除当前角色
 		return s.directDelete(ctx, roleId)
 	})
+	return errs.WrapIfNoCode(ierrs.ErrSysRolePromoteFailed, err)
 }

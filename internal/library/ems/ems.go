@@ -31,7 +31,7 @@ func sendToMail(config *model.EmailConfig, to, subject, body, mailType string) e
 
 	for _, em := range sendTo {
 		if !validate.IsEmail(em) {
-			return gerror.Newf("邮件格式不正确，请检查：%v", em)
+			return gerror.Newf("邮件格式不正确，请检查：%s", em)
 		}
 	}
 

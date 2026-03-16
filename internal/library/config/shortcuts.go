@@ -4,6 +4,7 @@ package config
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
@@ -30,7 +31,11 @@ func GetAuth(ctx context.Context) (*model.AuthConfig, error) {
 		return nil, err
 	}
 
-	// 特殊处理：获取角色ID列表
+	conf.DefaultUserRoles = normalizeStringSliceConfig(conf.DefaultUserRoles)
+	conf.DefaultUserRoleIds = normalizeStringSliceConfig(conf.DefaultUserRoleIds)
+	conf.DefaultUserDepts = normalizeStringSliceConfig(conf.DefaultUserDepts)
+	conf.DefaultUserPosts = normalizeStringSliceConfig(conf.DefaultUserPosts)
+
 	if len(conf.DefaultUserRoles) > 0 {
 		var (
 			roleCols  = dao.SysRole.Columns()
@@ -55,9 +60,43 @@ func GetAuth(ctx context.Context) (*model.AuthConfig, error) {
 	return conf, nil
 }
 
+func normalizeStringSliceConfig(values []string) []string {
+	if len(values) != 1 {
+		return values
+	}
+	raw := strings.TrimSpace(values[0])
+	if raw == "" {
+		return []string{}
+	}
+	if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") {
+		raw = strings.TrimPrefix(strings.TrimSuffix(raw, "]"), "[")
+	}
+	if raw == "" {
+		return []string{}
+	}
+	parts := strings.Split(raw, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		part = strings.Trim(part, `"'`)
+		if part != "" {
+			result = append(result, part)
+		}
+	}
+	if len(result) == 0 {
+		return values
+	}
+	return result
+}
+
 // GetStorage 获取存储配置
 func GetStorage(ctx context.Context) (*model.StorageConfig, error) {
 	return GetStruct[*model.StorageConfig](ctx, consts.ConfigGroupStorage)
+}
+
+// GetNos 获取NOS配置
+func GetNos(ctx context.Context) (*model.NosConfig, error) {
+	return GetStruct[*model.NosConfig](ctx, consts.ConfigGroupNos)
 }
 
 // GetSmtp 获取邮件配置
@@ -110,4 +149,9 @@ func GetToken(ctx context.Context) (*model.TokenConfig, error) {
 // GetEventBus 获取事件总线配置（从文件配置）
 func GetEventBus(ctx context.Context) (*model.EventBusConfig, error) {
 	return FileGetStruct[*model.EventBusConfig](ctx, "eventBus")
+}
+
+// GetScheduler 获取调度器配置（从文件配置）
+func GetScheduler(ctx context.Context) (*model.SchedulerConfig, error) {
+	return FileGetStruct[*model.SchedulerConfig](ctx, "scheduler")
 }

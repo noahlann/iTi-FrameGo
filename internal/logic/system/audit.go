@@ -4,6 +4,7 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/contexts"
 	"iTi-FrameGo/internal/library/iplocation"
 	"iTi-FrameGo/internal/library/queue"
@@ -12,10 +13,10 @@ import (
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/diff"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/sensitive"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -73,11 +74,10 @@ func (s *sSysAuditLog) Record(ctx context.Context, in *systemdto.AuditLogCreateI
 	// 8. 写入日志
 	if config.Queue {
 		// 异步队列写入
-		return queue.Push(consts.QueueAuditLogTopic, entity)
-	} else {
-		// 同步写入
-		return s.RealWrite(ctx, entity)
+		return errs.Wrap(ierrs.GenericOperationFailed("审计日志写入"), queue.Push(consts.QueueAuditLogTopic, entity))
 	}
+	// 同步写入
+	return s.RealWrite(ctx, entity)
 }
 
 // RealWrite 真实写入数据库
@@ -87,9 +87,10 @@ func (s *sSysAuditLog) RealWrite(ctx context.Context, log *entity.SysAuditLog) e
 	}
 	_, err := dao.SysAuditLog.Ctx(ctx).Data(log).Insert()
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericOperationFailed("审计日志写入"), err)
 		g.Log().Error(ctx, "写入审计日志失败:", err)
 	}
-	return err
+	return errs.WrapIfNoCode(ierrs.GenericOperationFailed("审计日志写入"), err)
 }
 
 // getConfig 获取审计日志配置
@@ -284,6 +285,9 @@ func (s *sSysAuditLog) ListOrPage(ctx context.Context, in *systemdto.AuditLogQue
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.GenericQueryFailed("审计日志列表"), err)
+	}
 
 	res = &systemdto.AuditLogListModel{
 		List: list,
@@ -296,11 +300,11 @@ func (s *sSysAuditLog) Detail(ctx context.Context, id string) (*systemdto.AuditL
 	var entity *entity.SysAuditLog
 	err := dao.SysAuditLog.Ctx(ctx).WherePri(id).Scan(&entity)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("审计日志详情"), err)
 	}
 
 	if entity == nil {
-		return nil, gerror.New("审计日志不存在")
+		return nil, errs.New(ierrs.ErrSysAuditNotFound)
 	}
 
 	// 格式化差异
@@ -348,8 +352,10 @@ func (s *sSysAuditLog) Stats(ctx context.Context, in *systemdto.AuditLogStatsInp
 		"SUM(CASE WHEN "+cols.Status+" = 1 THEN 1 ELSE 0 END) as success_count",
 		"SUM(CASE WHEN "+cols.Status+" = 2 THEN 1 ELSE 0 END) as fail_count",
 	).Group(groupField).Scan(&results)
-
-	return results, err
+	if err != nil {
+		return nil, errs.Wrap(ierrs.GenericQueryFailed("审计日志统计"), err)
+	}
+	return results, nil
 }
 
 // Delete 删除审计日志（仅超级管理员）
@@ -375,14 +381,17 @@ func (s *sSysAuditLog) Delete(ctx context.Context, ids []string) error {
 	})
 
 	_, err := dao.SysAuditLog.Ctx(ctx).WhereIn(dao.SysAuditLog.Columns().Id, ids).Delete()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.GenericDeleteFailed("审计日志"), err)
+	}
+	return nil
 }
 
 // Clean 清理过期审计日志
 func (s *sSysAuditLog) Clean(ctx context.Context) error {
 	config, err := s.getConfig(ctx)
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericOperationFailed("审计日志清理"), err)
 	}
 
 	// 计算过期时间
@@ -394,7 +403,7 @@ func (s *sSysAuditLog) Clean(ctx context.Context) error {
 		Delete()
 
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericOperationFailed("审计日志清理"), err)
 	}
 
 	affected, _ := result.RowsAffected()

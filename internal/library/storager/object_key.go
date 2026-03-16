@@ -68,3 +68,10 @@ func GenObjectKeyWith(generator ObjectKeyGenerator, basePath, hash, ext string) 
 	}
 	return generator.Generate(basePath, hash, ext)
 }
+
+// ObjectKeyGeneratorFunc 函数适配器，使普通函数实现 ObjectKeyGenerator 接口
+type ObjectKeyGeneratorFunc func(basePath, hash, ext string) string
+
+func (f ObjectKeyGeneratorFunc) Generate(basePath, hash, ext string) string {
+	return f(basePath, hash, ext)
+}

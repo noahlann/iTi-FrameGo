@@ -8,6 +8,7 @@ var RequestEncryptKey = []byte("noahlannoahlan..")
 // 配置分组常量
 const (
 	ConfigGroupWechat  = "wechat"  // 微信配置
+	ConfigGroupNos     = "nos"     // NOS配置
 	ConfigGroupStorage = "storage" // 上传配置
 	ConfigGroupSms     = "sms"     // 短信配置
 	ConfigGroupAuth    = "auth"    // 登录配置
@@ -20,6 +21,7 @@ const (
 // ConfigGroups 所有配置分组（用于遍历）
 var ConfigGroups = []string{
 	ConfigGroupWechat,
+	ConfigGroupNos,
 	ConfigGroupStorage,
 	ConfigGroupSms,
 	ConfigGroupAuth,
@@ -32,6 +34,7 @@ var ConfigGroups = []string{
 // ConfigGroupNames 配置分组名称映射
 var ConfigGroupNames = map[string]string{
 	ConfigGroupWechat:  "微信配置",
+	ConfigGroupNos:     "NOS配置",
 	ConfigGroupStorage: "上传配置",
 	ConfigGroupSms:     "短信配置",
 	ConfigGroupAuth:    "登录配置",
@@ -47,8 +50,9 @@ var ConfigMaskDemoField = map[string]struct{}{
 	"smtpUser": {}, "smtpPass": {},
 
 	// 云存储
-	"uploadUCloudPublicKey": {}, "uploadUCloudPrivateKey": {}, "uploadCosSecretId": {}, "uploadCosSecretKey": {},
-	"uploadOssSecretId": {}, "uploadOssSecretKey": {}, "uploadQiNiuAccessKey": {}, "uploadQiNiuSecretKey": {},
+	"storageUCloudPublicKey": {}, "storageUCloudPrivateKey": {}, "storageCosSecretId": {}, "storageCosSecretKey": {},
+	"storageOssSecretId": {}, "storageOssSecretKey": {}, "storageQiNiuAccessKey": {}, "storageQiNiuSecretKey": {},
+	"storageMinioAccessKey": {}, "storageMinioSecretKey": {},
 
 	// 地图
 	"geoAmapWebKey": {},

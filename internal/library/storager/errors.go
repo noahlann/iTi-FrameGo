@@ -1,9 +1,6 @@
 package storager
 
-import (
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-)
+import "iTi-FrameGo/utility/errs"
 
 // Storager 错误码 (50001-50100)
 // Message 使用 i18n key，与 i18n/zh-CN/storager.toml 对应
@@ -44,18 +41,18 @@ const (
 
 // 预定义错误（所有错误都预先定义，不动态创建）
 var (
-	ErrDriverNotFound      = gerror.NewCode(gcode.New(CodeDriverNotFound, I18nDriverNotFound, nil))
-	ErrObjectNotFound      = gerror.NewCode(gcode.New(CodeObjectNotFound, I18nObjectNotFound, nil))
-	ErrUploadFailed        = gerror.NewCode(gcode.New(CodeUploadFailed, I18nUploadFailed, nil))
-	ErrDownloadFailed      = gerror.NewCode(gcode.New(CodeDownloadFailed, I18nDownloadFailed, nil))
-	ErrDeleteFailed        = gerror.NewCode(gcode.New(CodeDeleteFailed, I18nDeleteFailed, nil))
-	ErrInvalidObjectKey    = gerror.NewCode(gcode.New(CodeInvalidObjectKey, I18nInvalidObjectKey, nil))
-	ErrMultipartNotFound   = gerror.NewCode(gcode.New(CodeMultipartNotFound, I18nMultipartNotFound, nil))
-	ErrPartAlreadyUploaded = gerror.NewCode(gcode.New(CodePartAlreadyUploaded, I18nPartAlreadyUploaded, nil))
-	ErrInvalidFileType     = gerror.NewCode(gcode.New(CodeInvalidFileType, I18nInvalidFileType, nil))
-	ErrFileTooLarge        = gerror.NewCode(gcode.New(CodeFileTooLarge, I18nFileTooLarge, nil))
-	ErrDriverInitFailed    = gerror.NewCode(gcode.New(CodeDriverInitFailed, I18nDriverInitFailed, nil))
-	ErrInvalidConfig       = gerror.NewCode(gcode.New(CodeInvalidConfig, I18nInvalidConfig, nil))
-	ErrMergeFailed         = gerror.NewCode(gcode.New(CodeMergeFailed, I18nMergeFailed, nil))
-	ErrStorageError        = gerror.NewCode(gcode.New(CodeStorageError, I18nStorageError, nil))
+	ErrDriverNotFound      = errs.New(errs.Code(CodeDriverNotFound, I18nDriverNotFound))
+	ErrObjectNotFound      = errs.New(errs.Code(CodeObjectNotFound, I18nObjectNotFound))
+	ErrUploadFailed        = errs.New(errs.Code(CodeUploadFailed, I18nUploadFailed))
+	ErrDownloadFailed      = errs.New(errs.Code(CodeDownloadFailed, I18nDownloadFailed))
+	ErrDeleteFailed        = errs.New(errs.Code(CodeDeleteFailed, I18nDeleteFailed))
+	ErrInvalidObjectKey    = errs.New(errs.Code(CodeInvalidObjectKey, I18nInvalidObjectKey))
+	ErrMultipartNotFound   = errs.New(errs.Code(CodeMultipartNotFound, I18nMultipartNotFound))
+	ErrPartAlreadyUploaded = errs.New(errs.Code(CodePartAlreadyUploaded, I18nPartAlreadyUploaded))
+	ErrInvalidFileType     = errs.New(errs.Code(CodeInvalidFileType, I18nInvalidFileType))
+	ErrFileTooLarge        = errs.New(errs.Code(CodeFileTooLarge, I18nFileTooLarge))
+	ErrDriverInitFailed    = errs.New(errs.Code(CodeDriverInitFailed, I18nDriverInitFailed))
+	ErrInvalidConfig       = errs.New(errs.Code(CodeInvalidConfig, I18nInvalidConfig))
+	ErrMergeFailed         = errs.New(errs.Code(CodeMergeFailed, I18nMergeFailed))
+	ErrStorageError        = errs.New(errs.Code(CodeStorageError, I18nStorageError))
 )

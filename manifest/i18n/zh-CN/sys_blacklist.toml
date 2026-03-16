@@ -1,0 +1,10 @@
+# 系统黑名单错误消息
+
+"sys.blacklist.ip.required" = "IP不能为空"
+"sys.blacklist.notfound" = "黑名单记录不存在"
+"sys.blacklist.create.failed" = "创建黑名单记录失败"
+"sys.blacklist.update.failed" = "更新黑名单记录失败"
+"sys.blacklist.delete.failed" = "删除黑名单记录失败"
+"sys.blacklist.status.failed" = "更新黑名单状态失败"
+"sys.blacklist.detail.query.failed" = "查询黑名单详情失败"
+"sys.blacklist.list.query.failed" = "查询黑名单列表失败"

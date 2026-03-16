@@ -4,13 +4,14 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/guid"
 )
 
@@ -27,14 +28,14 @@ func init() {
 // 修改/新增
 func (s *sSysSmsLog) CreateOrEdit(ctx context.Context, in *entity.SysSmsLog) (err error) {
 	if in.Ip == "" {
-		err = gerror.New("ip不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("IP"))
 		return
 	}
 
 	// 修改
 	if in.Id != "" {
 		if _, err = dao.SysSmsLog.Ctx(ctx).WherePri(in.Id).Data(in).Update(); err != nil {
-			err = gerror.WrapCode(consts.ErrDB, err)
+			err = errs.Wrap(ierrs.GenericUpdateFailed("短信记录"), err)
 			return
 		}
 	}
@@ -42,7 +43,7 @@ func (s *sSysSmsLog) CreateOrEdit(ctx context.Context, in *entity.SysSmsLog) (er
 	// 新增
 	in.Id = guid.S()
 	if _, err = dao.SysSmsLog.Ctx(ctx).Data(in).OmitEmptyData().Insert(); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericCreateFailed("短信记录"), err)
 	}
 	return
 }
@@ -50,7 +51,7 @@ func (s *sSysSmsLog) CreateOrEdit(ctx context.Context, in *entity.SysSmsLog) (er
 // 删除
 func (s *sSysSmsLog) Delete(ctx context.Context, in *basedto.IdsInp) (err error) {
 	if _, err = dao.SysSmsLog.Ctx(ctx).WhereIn(dao.SysSmsLog.Columns().Id, in.Ids).Delete(); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericDeleteFailed("短信记录"), err)
 	}
 	return
 }
@@ -58,7 +59,7 @@ func (s *sSysSmsLog) Delete(ctx context.Context, in *basedto.IdsInp) (err error)
 // 获取指定字典类型信息
 func (s *sSysSmsLog) Detail(ctx context.Context, in *basedto.IdInp) (res *entity.SysSmsLog, err error) {
 	if err = dao.SysSmsLog.Ctx(ctx).WherePri(in.Id).Scan(&res); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("短信记录"), err)
 		return
 	}
 	return
@@ -94,6 +95,9 @@ func (s *sSysSmsLog) ListOrPage(ctx context.Context, in *systemdto.SmsLogQueryIn
 		err = mod.Page(in.GetPage(), in.GetPageSize()).ScanAndCount(&list, &totalCount, false)
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
+	}
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("短信记录"), err)
 	}
 	return
 }

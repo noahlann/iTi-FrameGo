@@ -1,0 +1,8 @@
+# System request-log error messages
+
+"sys.log.write.failed" = "Failed to write request logs"
+"sys.log.detail.query.failed" = "Failed to query request-log detail"
+"sys.log.delete.failed" = "Failed to delete request logs"
+"sys.log.list.query.failed" = "Failed to query request-log list"
+"sys.log.user.query.failed" = "Failed to query user information for logs"
+"sys.log.user.anonymous" = "Guest"

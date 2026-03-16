@@ -47,7 +47,9 @@ type TCPConfig struct {
 // SaTokenConfig Sa-Token增强配置
 type SaTokenConfig struct {
 	*tkcfg.Config
-	StorageType string `json:"storageType"` // 存储类型
+	StorageType     string `json:"storageType"`                // 存储类型
+	RefreshEnabled  bool   `json:"refreshEnabled" d:"false"`   // 是否启用刷新令牌
+	RefreshStrategy string `json:"refreshStrategy" d:"rotate"` // 刷新策略 rotate|reuse
 }
 
 // TokenConfig 令牌配置
@@ -62,4 +64,13 @@ type EventBusConfig struct {
 	QueueSize      int  `json:"queueSize"`      // 队列大小
 	EnableLog      bool `json:"enableLog"`      // 是否启用日志记录
 	DefaultTimeout int  `json:"defaultTimeout"` // 默认超时时间（秒）
+}
+
+// SchedulerConfig 调度器配置
+type SchedulerConfig struct {
+	Enabled          bool `json:"enabled" d:"true"`
+	ScanInterval     int  `json:"scanInterval" d:"5"`
+	WorkerPoolSize   int  `json:"workerPoolSize" d:"20"`
+	MisfireThreshold int  `json:"misfireThreshold" d:"300"`
+	LogRetentionDays int  `json:"logRetentionDays" d:"30"`
 }

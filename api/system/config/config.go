@@ -10,7 +10,7 @@ import (
 
 type ListReq struct {
 	g.Meta `path:"/config/list" method:"get" tags:"系统配置" summary:"配置列表"`
-	*systemdto.ConfigListInp
+	systemdto.ConfigListInp
 }
 type ListRes struct {
 	*systemdto.ConfigListModel
@@ -20,7 +20,7 @@ type ListRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/config/detail" method:"get" tags:"系统配置" summary:"配置详情"`
-	*systemdto.ConfigDetailInp
+	systemdto.ConfigDetailInp
 }
 type DetailRes struct {
 	*systemdto.ConfigItem
@@ -30,7 +30,7 @@ type DetailRes struct {
 
 type CreateReq struct {
 	g.Meta `path:"/config/create" method:"post" tags:"系统配置" summary:"创建配置"`
-	*systemdto.ConfigCreateInp
+	systemdto.ConfigCreateInp
 }
 type CreateRes struct{}
 
@@ -38,7 +38,7 @@ type CreateRes struct{}
 
 type UpdateReq struct {
 	g.Meta `path:"/config/update" method:"put" tags:"系统配置" summary:"更新配置"`
-	*systemdto.ConfigUpdateInp
+	systemdto.ConfigUpdateInp
 }
 type UpdateRes struct{}
 
@@ -46,7 +46,7 @@ type UpdateRes struct{}
 
 type DeleteReq struct {
 	g.Meta `path:"/config/delete" method:"delete" tags:"系统配置" summary:"删除配置"`
-	*systemdto.ConfigDeleteInp
+	systemdto.ConfigDeleteInp
 }
 type DeleteRes struct{}
 
@@ -54,7 +54,7 @@ type DeleteRes struct{}
 
 type ResetReq struct {
 	g.Meta `path:"/config/reset" method:"post" tags:"系统配置" summary:"重置为默认值"`
-	*systemdto.ConfigResetInp
+	systemdto.ConfigResetInp
 }
 type ResetRes struct{}
 
@@ -70,8 +70,8 @@ type GroupListRes struct {
 // ========== 按分组获取配置 ==========
 
 type GetByGroupReq struct {
-	g.Meta `path:"/config/group/:group" method:"get" tags:"系统配置" summary:"获取指定分组配置"`
-	*systemdto.GetConfigInp
+	g.Meta `path:"/config/group/{group}" method:"get" tags:"系统配置" summary:"获取指定分组配置"`
+	systemdto.GetConfigInp
 }
 type GetByGroupRes struct {
 	*systemdto.GetConfigModel
@@ -80,8 +80,8 @@ type GetByGroupRes struct {
 // ========== 按分组更新配置 ==========
 
 type UpdateByGroupReq struct {
-	g.Meta `path:"/config/group/:group" method:"put" tags:"系统配置" summary:"更新指定分组配置"`
-	*systemdto.UpdateConfigInp
+	g.Meta `path:"/config/group/{group}" method:"put" tags:"系统配置" summary:"更新指定分组配置"`
+	systemdto.UpdateConfigInp
 }
 type UpdateByGroupRes struct{}
 
@@ -89,7 +89,7 @@ type UpdateByGroupRes struct{}
 
 type SyncReq struct {
 	g.Meta `path:"/config/sync" method:"post" tags:"系统配置" summary:"同步配置到内存"`
-	*systemdto.ConfigSyncInp
+	systemdto.ConfigSyncInp
 }
 type SyncRes struct{}
 
@@ -97,7 +97,7 @@ type SyncRes struct{}
 
 type ExportReq struct {
 	g.Meta `path:"/config/export" method:"get" tags:"系统配置" summary:"导出配置"`
-	*systemdto.ConfigExportInp
+	systemdto.ConfigExportInp
 }
 type ExportRes struct {
 	*systemdto.ConfigExportModel
@@ -107,6 +107,6 @@ type ExportRes struct {
 
 type ImportReq struct {
 	g.Meta `path:"/config/import" method:"post" tags:"系统配置" summary:"导入配置"`
-	*systemdto.ConfigImportInp
+	systemdto.ConfigImportInp
 }
 type ImportRes struct{}

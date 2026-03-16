@@ -2,9 +2,9 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/library/iorm/handler"
 	"iTi-FrameGo/internal/library/iorm/hook"
@@ -16,6 +16,7 @@ import (
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	entityUtil "iTi-FrameGo/utility/entity"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/excel"
 	"iTi-FrameGo/utility/useragent"
 
@@ -54,20 +55,22 @@ func (s *sSysLoginLog) Export(ctx context.Context, in *systemdto.LoginLogQueryIn
 	// 字段的排序是依据tags的字段顺序，如果你不想使用默认的排序方式，可以直接定义 tags = []string{"字段名称", "字段名称2", ...}
 	tags, err := entityUtil.GetEntityDescTags(systemdto.LoginLogExportModel{})
 	if err != nil {
+		err = errs.Wrap(ierrs.GenericQueryFailed("登录日志导出字段"), err)
 		return
 	}
 
 	var (
-		fileName  = "导出登录日志-" + gctx.CtxId(ctx)
-		sheetName = fmt.Sprintf("索引条件共%v行,共%v页,当前导出是第%v页,本页共%v行", totalCount, basedto.CalPageCount(totalCount, in.GetPageSize()), in.Page, len(list))
+		fileName  = g.I18n().Tf(ctx, "sys.login_log.export.file_name", gctx.CtxId(ctx))
+		sheetName = g.I18n().Tf(ctx, "sys.login_log.export.sheet_name", totalCount, basedto.CalPageCount(totalCount, in.GetPageSize()), in.Page, len(list))
 		exports   []systemdto.LoginLogExportModel
 	)
 
 	if err = gconv.Scan(list, &exports); err != nil {
+		err = errs.Wrap(ierrs.GenericConvertFailed("登录日志导出数据"), err)
 		return
 	}
 
-	err = excel.ExportByStructs(ctx, tags, exports, fileName, sheetName)
+	err = errs.Wrap(ierrs.GenericOperationFailed("登录日志导出"), excel.ExportByStructs(ctx, tags, exports, fileName, sheetName))
 	return
 }
 
@@ -96,7 +99,7 @@ func (s *sSysLoginLog) ListOrPage(ctx context.Context, in *systemdto.LoginLogQue
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
 	if err != nil {
-		// err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("登录日志列表"), err)
 		return
 	}
 
@@ -108,7 +111,7 @@ func (s *sSysLoginLog) ListOrPage(ctx context.Context, in *systemdto.LoginLogQue
 		v.Browser = useragent.GetBrowser(v.UserAgent)
 		v.SysLogId, err = dao.SysLog.Ctx(ctx).Fields(dao.SysLog.Columns().Id).Where(dao.SysLog.Columns().TraceId, v.TraceId).Value()
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, errs.Wrap(ierrs.GenericQueryFailed("关联请求日志"), err)
 		}
 	}
 	return
@@ -117,7 +120,27 @@ func (s *sSysLoginLog) ListOrPage(ctx context.Context, in *systemdto.LoginLogQue
 // 删除登录日志
 func (s *sSysLoginLog) Delete(ctx context.Context, in *basedto.IdsInp) (err error) {
 	_, err = s.Model(ctx).WhereIn(dao.SysLoginLog.Columns().Id, in.Ids).Delete()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericDeleteFailed("登录日志"), err)
+	}
 	return
+}
+
+// Clean 清理过期登录日志
+func (s *sSysLoginLog) Clean(ctx context.Context, retentionDays int) (err error) {
+	if retentionDays <= 0 {
+		retentionDays = 180
+	}
+	expireTime := gtime.Now().AddDate(0, 0, -retentionDays)
+	result, err := dao.SysLoginLog.Ctx(ctx).
+		Where(dao.SysLoginLog.Columns().CreatedAt+" < ?", expireTime).
+		Delete()
+	if err != nil {
+		return errs.Wrap(ierrs.GenericOperationFailed("登录日志清理"), err)
+	}
+	affected, _ := result.RowsAffected()
+	g.Log().Infof(ctx, "清理登录日志：删除 %d 条过期数据（保留%d天）", affected, retentionDays)
+	return nil
 }
 
 // Push 推送登录日志
@@ -151,7 +174,7 @@ func (s *sSysLoginLog) Push(ctx context.Context, in *systemdto.LoginLogPushInp) 
 		ProvinceId:      ipData.ProvinceCode,
 		CityId:          ipData.CityCode,
 		AreaId:          ipData.AreaCode,
-		ResponseMessage: "成功",
+		ResponseMessage: g.I18n().T(ctx, "sys.login_log.response.success"),
 		UserAgent:       r.UserAgent(),
 		ResponseData:    gjson.New(consts.NilJsonToString),
 		ErrorData:       gjson.New(consts.NilJsonToString),
@@ -176,5 +199,8 @@ func (s *sSysLoginLog) RealWrite(ctx context.Context, models *entity.SysLoginLog
 		models.Id = guid.S()
 	}
 	_, err = dao.SysLoginLog.Ctx(ctx).Data(models).OmitEmptyData().Insert()
+	if err != nil {
+		err = errs.Wrap(ierrs.GenericWriteFailed("登录日志"), err)
+	}
 	return
 }

@@ -4,14 +4,15 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/guid"
 )
@@ -60,6 +61,9 @@ func (s *sSysPost) ListOrPage(ctx context.Context, in *systemdto.PostQueryInp) (
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysPostQueryFailed, err)
+	}
 
 	return
 }
@@ -69,10 +73,10 @@ func (s *sSysPost) Detail(ctx context.Context, id string) (res *systemdto.PostDe
 	var post *entity.SysPost
 	err = dao.SysPost.Ctx(ctx).WherePri(id).Scan(&post)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询岗位失败")
+		return nil, errs.Wrap(ierrs.ErrSysPostQueryFailed, err)
 	}
 	if post == nil {
-		return nil, gerror.New("岗位不存在")
+		return nil, errs.New(ierrs.ErrSysPostNotFound)
 	}
 
 	res = &systemdto.PostDetailModel{
@@ -93,10 +97,10 @@ func (s *sSysPost) Create(ctx context.Context, in *systemdto.PostCreateInp) erro
 		Where(dao.SysPost.Columns().Name, in.Name).
 		Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查岗位名称失败")
+		return errs.Wrap(ierrs.ErrSysPostNameCheckFailed, err)
 	}
 	if exists {
-		return gerror.New("岗位名称已存在")
+		return errs.New(ierrs.ErrSysPostNameExists)
 	}
 
 	// 构建岗位数据
@@ -115,7 +119,7 @@ func (s *sSysPost) Create(ctx context.Context, in *systemdto.PostCreateInp) erro
 	// 插入数据
 	_, err = dao.SysPost.Ctx(ctx).Data(post).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建岗位失败")
+		return errs.Wrap(ierrs.ErrSysPostCreateFailed, err)
 	}
 
 	return nil
@@ -126,10 +130,10 @@ func (s *sSysPost) Update(ctx context.Context, in *systemdto.PostUpdateInp) erro
 	// 检查岗位是否存在
 	exists, err := dao.SysPost.Ctx(ctx).WherePri(in.Id).Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查岗位失败")
+		return errs.Wrap(ierrs.ErrSysPostCheckFailed, err)
 	}
 	if !exists {
-		return gerror.New("岗位不存在")
+		return errs.New(ierrs.ErrSysPostNotFound)
 	}
 
 	// 检查岗位名称是否重复
@@ -139,22 +143,25 @@ func (s *sSysPost) Update(ctx context.Context, in *systemdto.PostUpdateInp) erro
 			WhereNot(dao.SysPost.Columns().Id, in.Id).
 			Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查岗位名称失败")
+			return errs.Wrap(ierrs.ErrSysPostNameCheckFailed, err)
 		}
 		if exists {
-			return gerror.New("岗位名称已存在")
+			return errs.New(ierrs.ErrSysPostNameExists)
 		}
 	}
 
 	// 更新岗位
 	_, err = dao.SysPost.Ctx(ctx).Data(in).WherePri(in.Id).OmitNil().Update()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysPostUpdateFailed, err)
+	}
+	return nil
 }
 
 // Delete 删除岗位
 func (s *sSysPost) Delete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的岗位")
+		return errs.New(ierrs.ErrSysPostDeleteSelectionReq)
 	}
 
 	return dao.SysPost.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -164,16 +171,16 @@ func (s *sSysPost) Delete(ctx context.Context, ids []string) error {
 				Where(dao.SysUserPost.Columns().PostId, id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查岗位用户失败")
+				return errs.Wrap(ierrs.ErrSysPostUsersCheckFailed, err)
 			}
 			if hasUsers {
-				return gerror.Newf("岗位[%s]下存在用户，无法删除", id)
+				return errs.New(ierrs.ErrSysPostUsersExists)
 			}
 
 			// 删除岗位
 			_, err = dao.SysPost.Ctx(ctx).TX(tx).WherePri(id).Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除岗位失败")
+				return errs.Wrap(ierrs.ErrSysPostDeleteFailed, err)
 			}
 		}
 		return nil
@@ -186,5 +193,8 @@ func (s *sSysPost) Status(ctx context.Context, in *systemdto.PostStatusInp) erro
 		Data(dao.SysPost.Columns().Status, in.Status).
 		WherePri(in.Id).
 		Update()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysPostStatusUpdateFailed, err)
+	}
+	return nil
 }

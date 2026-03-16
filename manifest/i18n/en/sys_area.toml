@@ -1,0 +1,4 @@
+# System area error messages
+
+"sys.area.query.failed" = "Failed to query area"
+"sys.area.notfound" = "Area not found"

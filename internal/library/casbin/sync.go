@@ -62,7 +62,7 @@ func SyncRoleResourcesToCasbin(ctx context.Context) error {
 	// 保存策略到数据库
 	err = Enforcer.SavePolicy()
 	if err != nil {
-		return gerror.Wrap(err, "保存策略到数据库失败")
+		return gerror.Wrap(err, "保存策略失败")
 	}
 
 	g.Log().Infof(ctx, "成功同步 %d 个角色的权限策略", len(rolePolicyMap))

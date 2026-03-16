@@ -135,7 +135,7 @@ enabled, err := config.Get[bool](ctx, "auth", "registerEnabled", true)
 // 读取配置分组（自动填充结构体）
 smsCfg, err := config.GetStruct[*model.SmsConfig](ctx, "sms")
 authCfg, err := config.GetStruct[*model.AuthConfig](ctx, "auth")
-uploadCfg, err := config.GetStruct[*model.UploadConfig](ctx, "upload")
+storageCfg, err := config.GetStruct[*model.StorageConfig](ctx, "storage")
 ```
 
 #### 2.2 快捷方法
@@ -145,7 +145,7 @@ uploadCfg, err := config.GetStruct[*model.UploadConfig](ctx, "upload")
 wechatCfg, err := config.GetWechat(ctx)   // 微信配置
 smsCfg, err := config.GetSms(ctx)         // 短信配置
 authCfg, err := config.GetAuth(ctx)       // 登录配置
-uploadCfg, err := config.GetUpload(ctx)   // 上传配置
+storageCfg, err := config.GetStorage(ctx)  // 上传配置
 smtpCfg, err := config.GetSmtp(ctx)       // 邮件配置
 basicCfg, err := config.GetBasic(ctx)     // 基础配置
 geoCfg, err := config.GetGeo(ctx)         // 地理配置
@@ -164,12 +164,18 @@ type SmsConfig struct {
 }
 
 type AuthConfig struct {
-    RegisterEnabled   bool     `json:"registerEnabled" d:"true"`
-    LoginCaptcha      bool     `json:"loginCaptcha" d:"true"`
-    DefaultUserRoles  []string `json:"defaultUserRoles" d:"user"`
-    DefaultPassword   string   `json:"defaultPassword" d:"123456"`
+    RegisterEnabled    bool     `json:"registerEnabled" d:"true"`
+    LoginCaptcha       bool     `json:"loginCaptcha" d:"true"`
+    RegisterAutoLogin  bool     `json:"registerAutoLogin" d:"false"`
+    DefaultUserRoleIds []string `json:"defaultUserRoleIds" d:""`
+    DefaultUserRoles   []string `json:"defaultUserRoles" d:"user"`
+    DefaultUserDepts   []string `json:"defaultUserDepts" d:""`
+    DefaultUserPosts   []string `json:"defaultUserPosts" d:""`
+    DefaultPassword    string   `json:"defaultPassword" d:"123456"`
 }
 ```
+
+`config.GetAuth(ctx)` 会优先将 `DefaultUserRoles` 转成角色 ID，再与 `DefaultUserRoleIds` 合并去重；注册默认关系与后台新增用户的默认回落都复用这组配置。
 
 #### 2.4 配置分组常量
 
@@ -180,7 +186,8 @@ const (
     ConfigGroupWechat = "wechat"  // 微信配置
     ConfigGroupSms    = "sms"     // 短信配置
     ConfigGroupAuth   = "auth"    // 登录配置
-    ConfigGroupUpload = "upload"  // 上传配置
+    ConfigGroupStorage = "storage" // 上传配置
+    ConfigGroupRole    = "role"    // 角色配置
     ConfigGroupSmtp   = "smtp"    // 邮件配置
     ConfigGroupBasic  = "basic"   // 基础配置
     ConfigGroupGeo    = "geo"     // 地理配置
@@ -291,4 +298,3 @@ payCfg, err := config.GetPay(ctx)
 - 结构体字段的 `json` tag 必须与数据库 `key` 字段一致
 - 默认值 tag 使用 `d` 或 `default`，推荐使用 `d`（更简洁）
 - 配置分组名称应在 `consts.ConfigGroups` 中注册
-

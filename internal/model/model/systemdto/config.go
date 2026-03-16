@@ -46,17 +46,17 @@ type ConfigItem struct {
 
 // ConfigDetailInp 配置详情
 type ConfigDetailInp struct {
-	Id string `json:"id" v:"required#配置ID不能为空"`
+	Id string `json:"id" v:"required#validation.config.id.required"`
 }
 
 // ========== 配置创建 ==========
 
 // ConfigCreateInp 创建配置
 type ConfigCreateInp struct {
-	Group        string `json:"group" v:"required#配置分组不能为空"`
-	Name         string `json:"name" v:"required#配置名称不能为空"`
-	Type         string `json:"type" v:"required#类型不能为空"`
-	Key          string `json:"key" v:"required#配置键名不能为空"`
+	Group        string `json:"group" v:"required#validation.config.group.required"`
+	Name         string `json:"name" v:"required#validation.config.name.required"`
+	Type         string `json:"type" v:"required#validation.config.type.required"`
+	Key          string `json:"key" v:"required#validation.config.key.required"`
 	Value        string `json:"value"`
 	DefaultValue string `json:"defaultValue"`
 	Sort         int    `json:"sort" d:"0"`
@@ -69,7 +69,7 @@ type ConfigCreateInp struct {
 
 // ConfigUpdateInp 更新配置
 type ConfigUpdateInp struct {
-	Id           string `json:"id" v:"required#配置ID不能为空"`
+	Id           string `json:"id" v:"required#validation.config.id.required"`
 	Name         string `json:"name"`
 	Value        string `json:"value"`
 	DefaultValue string `json:"defaultValue"`
@@ -106,7 +106,7 @@ type ConfigGroup struct {
 
 // GetConfigInp 获取指定分组的配置
 type GetConfigInp struct {
-	Group string `json:"group" v:"required#配置分组不能为空"`
+	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
 }
 
 // GetConfigModel 配置输出
@@ -116,8 +116,8 @@ type GetConfigModel struct {
 
 // UpdateConfigInp 更新指定分组的配置
 type UpdateConfigInp struct {
-	Group string `json:"group" v:"required#配置分组不能为空"`
-	List  g.Map  `json:"list" v:"required#配置数据不能为空"`
+	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
+	List  g.Map  `json:"list" v:"required#validation.config.data.required"`
 }
 
 // ========== 配置同步 ==========
@@ -131,7 +131,7 @@ type ConfigSyncInp struct {
 
 // ConfigExportInp 导出配置
 type ConfigExportInp struct {
-	Group string `json:"group" v:"required#配置分组不能为空"`
+	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
 }
 
 // ConfigExportModel 导出配置输出
@@ -142,8 +142,8 @@ type ConfigExportModel struct {
 
 // ConfigImportInp 导入配置
 type ConfigImportInp struct {
-	Group    string `json:"group" v:"required#配置分组不能为空"`
-	Data     g.Map  `json:"data" v:"required#配置数据不能为空"`
+	Group    string `json:"group" v:"required#validation.config.group.required"`
+	Data     g.Map  `json:"data" v:"required#validation.config.data.required"`
 	Override bool   `json:"override" d:"false" dc:"是否覆盖已存在的配置"`
 }
 
@@ -151,6 +151,6 @@ type ConfigImportInp struct {
 
 // ConfigBatchCreateInp 批量创建配置
 type ConfigBatchCreateInp struct {
-	Group   string            `json:"group" v:"required#配置分组不能为空"`
-	Configs map[string]string `json:"configs" v:"required#配置数据不能为空"`
+	Group   string            `json:"group" v:"required#validation.config.group.required"`
+	Configs map[string]string `json:"configs" v:"required#validation.config.data.required"`
 }

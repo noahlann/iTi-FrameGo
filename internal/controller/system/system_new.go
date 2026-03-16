@@ -86,8 +86,14 @@ func NewUser() system.ISystemUser {
 	return &ControllerUser{}
 }
 
-type ControllerFile struct{}
+type ControllerNos struct{}
 
-func NewFile() system.ISystemFile {
-	return &ControllerFile{}
+func NewNos() system.ISystemNos {
+	return &ControllerNos{}
+}
+
+type ControllerScheduler struct{}
+
+func NewScheduler() system.ISystemScheduler {
+	return &ControllerScheduler{}
 }

@@ -1,8 +1,8 @@
 package middleware
 
 import (
-	"iTi-FrameGo/internal/global"
 	"iTi-FrameGo/internal/library/response"
+	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/utility/validate"
 	"reflect"
 
@@ -12,7 +12,7 @@ import (
 
 // PreFilter 请求输入预处理
 func (s *sMiddleware) PreFilter(r *ghttp.Request) {
-	router := global.GetRequestRoute(r)
+	router := routemeta.GetRequestRoute(r)
 	if router == nil {
 		r.Middleware.Next()
 		return

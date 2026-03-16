@@ -13,3 +13,13 @@
 "token.context.notinit" = "Authentication context not initialized"
 "token.notlogin" = "Please login first"
 
+"token.loginid.unavailable" = "Failed to get login ID"
+"token.user.loader.unset" = "User loader is not set. Please call token.SetFullUserLoader first"
+"token.user.load.failed" = "Failed to load user information"
+"token.user.notfound" = "User not found"
+"token.role.users_loader.unset" = "Role user loader is not set"
+"token.user.cache.decode.failed" = "Failed to decode cached user information"
+"token.refresh.disabled" = "Refresh token is disabled"
+"token.refresh.invalid" = "Invalid refresh token, please login again"
+"token.refresh.expired" = "Refresh token expired, please login again"
+"token.refresh.failed" = "Failed to refresh login state, please login again"

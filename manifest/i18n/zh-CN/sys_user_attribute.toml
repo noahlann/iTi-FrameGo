@@ -1,0 +1,12 @@
+# 系统用户属性错误消息
+
+"sys.user_attribute.exists" = "用户属性已存在"
+"sys.user_attribute.notfound" = "用户属性不存在"
+"sys.user_attribute.list.query.failed" = "查询用户属性列表失败"
+"sys.user_attribute.check.failed" = "检查用户属性失败"
+"sys.user_attribute.convert.failed" = "用户属性数据转换失败"
+"sys.user_attribute.create.failed" = "创建用户属性失败"
+"sys.user_attribute.update.failed" = "更新用户属性失败"
+"sys.user_attribute.delete.failed" = "删除用户属性失败"
+"sys.user_attribute.query.failed" = "查询用户属性失败"
+"sys.user_attribute.group.query.failed" = "查询用户属性分组失败"

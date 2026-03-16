@@ -5,7 +5,6 @@ import (
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/model"
 	"iTi-FrameGo/internal/model/entity"
-	"iTi-FrameGo/internal/service"
 	"sync"
 	"time"
 
@@ -14,6 +13,30 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/guid"
 )
+
+// EventLogWriter 事件日志写入器（由 service 层实现并注册）
+type EventLogWriter interface {
+	WriteEventLog(ctx context.Context, log *entity.SysEventLog) error
+	BatchWriteEventHandleLogs(ctx context.Context, logs []*entity.SysEventHandleLog) error
+}
+
+var (
+	logWriter   EventLogWriter
+	logWriterMu sync.RWMutex
+)
+
+// RegisterLogWriter 注册事件日志写入器
+func RegisterLogWriter(writer EventLogWriter) {
+	logWriterMu.Lock()
+	defer logWriterMu.Unlock()
+	logWriter = writer
+}
+
+func getLogWriter() EventLogWriter {
+	logWriterMu.RLock()
+	defer logWriterMu.RUnlock()
+	return logWriter
+}
 
 // EventLogger 事件日志记录器
 type EventLogger struct {
@@ -164,11 +187,15 @@ func (l *EventLogger) flush() {
 	}
 
 	ctx := context.Background()
+	writer := getLogWriter()
+	if writer == nil {
+		return
+	}
 
 	// 批量写入事件日志
 	if len(eventLogs) > 0 {
 		for _, log := range eventLogs {
-			if err := service.SysEventLog().WriteEventLog(ctx, log); err != nil {
+			if err := writer.WriteEventLog(ctx, log); err != nil {
 				g.Log().Errorf(ctx, "写入事件日志失败: %v", err)
 			}
 		}
@@ -176,7 +203,7 @@ func (l *EventLogger) flush() {
 
 	// 批量写入处理日志
 	if len(handleLogs) > 0 {
-		if err := service.SysEventLog().BatchWriteEventHandleLogs(ctx, handleLogs); err != nil {
+		if err := writer.BatchWriteEventHandleLogs(ctx, handleLogs); err != nil {
 			g.Log().Errorf(ctx, "批量写入事件处理日志失败: %v", err)
 		}
 	}

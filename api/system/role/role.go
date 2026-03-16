@@ -10,8 +10,8 @@ import (
 // ========== 角色列表 ==========
 
 type ListReq struct {
-	g.Meta `path:"/list" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"查询角色列表"`
-	*systemdto.RoleQueryInp
+	g.Meta `path:"/role/list" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"查询角色列表"`
+	systemdto.RoleQueryInp
 }
 
 type ListRes struct {
@@ -22,8 +22,8 @@ type ListRes struct {
 // ========== 角色分页 ==========
 
 type PageReq struct {
-	g.Meta `path:"/page" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"分页查询角色列表"`
-	*systemdto.RoleQueryInp
+	g.Meta `path:"/role/page" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"分页查询角色列表"`
+	systemdto.RoleQueryInp
 }
 
 type PageRes struct {
@@ -35,8 +35,8 @@ type PageRes struct {
 // ========== 角色详情 ==========
 
 type DetailReq struct {
-	g.Meta `path:"/{id}" method:"get" tags:"Sys-Role" perm:"system.role.info" summary:"查询角色详情"`
-	Id     string `json:"id" v:"required" dc:"角色ID"`
+	g.Meta `path:"/role/{id}" method:"get" tags:"Sys-Role" perm:"system.role.info" summary:"查询角色详情"`
+	Id     string `json:"id" p:"id" v:"required" dc:"角色ID"`
 }
 
 type DetailRes struct {
@@ -47,8 +47,8 @@ type DetailRes struct {
 // ========== 创建角色 ==========
 
 type CreateReq struct {
-	g.Meta `path:"/" method:"post" tags:"Sys-Role" perm:"system.role.add" summary:"创建角色"`
-	*systemdto.RoleCreateInp
+	g.Meta `path:"/role" method:"post" tags:"Sys-Role" perm:"system.role.add" summary:"创建角色"`
+	systemdto.RoleCreateInp
 }
 
 type CreateRes struct {
@@ -58,8 +58,8 @@ type CreateRes struct {
 // ========== 更新角色 ==========
 
 type UpdateReq struct {
-	g.Meta `path:"/{id}" method:"put" tags:"Sys-Role" perm:"system.role.update" summary:"更新角色"`
-	*systemdto.RoleUpdateInp
+	g.Meta `path:"/role/{id}" method:"put" tags:"Sys-Role" perm:"system.role.update" summary:"更新角色"`
+	systemdto.RoleUpdateInp
 }
 
 type UpdateRes struct {
@@ -69,8 +69,8 @@ type UpdateRes struct {
 // ========== 删除角色 ==========
 
 type DeleteReq struct {
-	g.Meta `path:"/" method:"delete" tags:"Sys-Role" perm:"system.role.delete" summary:"删除角色"`
-	*basedto.IdsInp
+	g.Meta `path:"/role" method:"delete" tags:"Sys-Role" perm:"system.role.delete" summary:"删除角色"`
+	basedto.IdsInp
 }
 
 type DeleteRes struct {
@@ -80,7 +80,7 @@ type DeleteRes struct {
 // ========== 角色树 ==========
 
 type TreeReq struct {
-	g.Meta   `path:"/tree" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"获取角色树"`
+	g.Meta   `path:"/role/tree" method:"get" tags:"Sys-Role" perm:"system.role.list" summary:"获取角色树"`
 	ParentId string `json:"parentId" dc:"父角色ID（为空则获取全部）"`
 }
 
@@ -92,8 +92,8 @@ type TreeRes struct {
 // ========== 更新角色状态 ==========
 
 type StatusReq struct {
-	g.Meta `path:"/status" method:"put" tags:"Sys-Role" perm:"system.role.update" summary:"更新角色状态"`
-	*systemdto.RoleStatusInp
+	g.Meta `path:"/role/status" method:"put" tags:"Sys-Role" perm:"system.role.update" summary:"更新角色状态"`
+	systemdto.RoleStatusInp
 }
 
 type StatusRes struct {
@@ -103,11 +103,10 @@ type StatusRes struct {
 // ========== 检查角色编码 ==========
 
 type CheckCodeReq struct {
-	g.Meta `path:"/check-code" method:"get" tags:"Sys-Role" summary:"检查角色编码是否重复"`
-	*systemdto.RoleCheckCodeInp
+	g.Meta `path:"/role/check-code" method:"get" tags:"Sys-Role" summary:"检查角色编码是否重复"`
+	systemdto.RoleCheckCodeInp
 }
 
 type CheckCodeRes struct {
 	g.Meta `mime:"application/json"`
 }
-

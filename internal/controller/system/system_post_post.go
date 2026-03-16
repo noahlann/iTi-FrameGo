@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+
 	"iTi-FrameGo/api/system/post"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
@@ -11,24 +12,20 @@ import (
 
 func (c *ControllerPost) List(ctx context.Context, req *post.ListReq) (res *post.ListRes, err error) {
 	req.PageReq = nil
-	list, _, err := service.SysPost().ListOrPage(ctx, req.PostQueryInp)
+	list, _, err := service.SysPost().ListOrPage(ctx, &req.PostQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &post.ListRes{
-		PostListModel: &systemdto.PostListModel{List: list},
-	}
+	res = &post.ListRes{PostListModel: &systemdto.PostListModel{List: list}}
 	return
 }
 
 func (c *ControllerPost) Page(ctx context.Context, req *post.PageReq) (res *post.PageRes, err error) {
-	list, totalCount, err := service.SysPost().ListOrPage(ctx, req.PostQueryInp)
+	list, totalCount, err := service.SysPost().ListOrPage(ctx, &req.PostQueryInp)
 	if err != nil {
 		return nil, err
 	}
-	res = &post.PageRes{
-		PostListModel: &systemdto.PostListModel{List: list},
-	}
+	res = &post.PageRes{PostListModel: &systemdto.PostListModel{List: list}}
 	res.PageRes.Pack(req.PageReq, totalCount)
 	return
 }
@@ -38,14 +35,12 @@ func (c *ControllerPost) Detail(ctx context.Context, req *post.DetailReq) (res *
 	if err != nil {
 		return nil, err
 	}
-	res = &post.DetailRes{
-		PostDetailModel: detail,
-	}
+	res = &post.DetailRes{PostDetailModel: detail}
 	return
 }
 
 func (c *ControllerPost) Create(ctx context.Context, req *post.CreateReq) (res *post.CreateRes, err error) {
-	err = service.SysPost().Create(ctx, req.PostCreateInp)
+	err = service.SysPost().Create(ctx, &req.PostCreateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +49,7 @@ func (c *ControllerPost) Create(ctx context.Context, req *post.CreateReq) (res *
 }
 
 func (c *ControllerPost) Update(ctx context.Context, req *post.UpdateReq) (res *post.UpdateRes, err error) {
-	err = service.SysPost().Update(ctx, req.PostUpdateInp)
+	err = service.SysPost().Update(ctx, &req.PostUpdateInp)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +71,7 @@ func (c *ControllerPost) Delete(ctx context.Context, req *post.DeleteReq) (res *
 }
 
 func (c *ControllerPost) Status(ctx context.Context, req *post.StatusReq) (res *post.StatusRes, err error) {
-	err = service.SysPost().Status(ctx, req.PostStatusInp)
+	err = service.SysPost().Status(ctx, &req.PostStatusInp)
 	if err != nil {
 		return nil, err
 	}

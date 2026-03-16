@@ -1,0 +1,12 @@
+# 认证消息
+
+"auth.login.subject.required" = "至少需要提供一种登录主体（用户名、手机号、邮箱）"
+"auth.code_login.subject.required" = "至少需要提供一种登录主体（手机号、邮箱）"
+"auth.register.subject.required" = "至少需要提供一种注册主体（用户名、手机号、邮箱）"
+"auth.register.credential.required" = "密码或验证码不能同时为空"
+"auth.register.code.subject.required" = "验证码注册时，必须提供手机号或邮箱"
+"auth.password.rule.invalid" = "密码长度在6~18之间"
+"auth.config.get.failed" = "获取认证配置失败"
+"auth.login.failed" = "登录失败"
+"auth.session.get.failed" = "获取会话失败"
+"auth.user.load.failed" = "加载用户信息失败"

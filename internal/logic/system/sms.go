@@ -6,6 +6,7 @@ import (
 
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/iplocation"
 	"iTi-FrameGo/internal/library/sms"
@@ -13,9 +14,9 @@ import (
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/commondto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -35,15 +36,15 @@ func init() {
 func (s *sSysSms) SendSms(ctx context.Context, in *commondto.SendSmsInp) (data *entity.SysSmsLog, err error) {
 	cols := dao.SysSmsLog.Columns()
 	if in.Event == "" {
-		err = gerror.New("事件不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("事件"))
 		return
 	}
 	if in.Phone == "" {
-		err = gerror.New("手机号不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("手机号"))
 		return
 	}
 	if in.Content == nil && in.Code == "" {
-		err = gerror.New("内容参数或验证码不能为空")
+		err = errs.New(ierrs.ErrSysSmsContentOrCodeRequired)
 		return
 	}
 
@@ -53,14 +54,14 @@ func (s *sSysSms) SendSms(ctx context.Context, in *commondto.SendSmsInp) (data *
 		Where(cols.Phone, in.Phone).
 		OrderDesc(cols.CreatedAt).
 		Scan(&models); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("短信记录"), err)
 		return
 	}
 
 	// 获取短信配置
 	cfg, err := config.GetSms(ctx)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericConfigurationError("短信配置"), err)
 	}
 
 	// 是否允许再次发送
@@ -74,7 +75,7 @@ func (s *sSysSms) SendSms(ctx context.Context, in *commondto.SendSmsInp) (data *
 	}
 
 	if err = sms.New(cfg.SmsDrive).SendSms(ctx, in); err != nil {
-		err = gerror.WrapCode(consts.ErrCommonSendSmsErr, err)
+		err = errs.Wrap(ierrs.GenericOperationFailed("短信发送"), err)
 		return
 	}
 	content, _ := gjson.EncodeString(in.Content)
@@ -96,7 +97,7 @@ func (s *sSysSms) SendCode(ctx context.Context, in *commondto.SendSmsInp) (data 
 	// 获取短信配置
 	cfg, err := config.GetSms(ctx)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ierrs.GenericConfigurationError("短信配置"), err)
 	}
 
 	if in.Expire == 0 {
@@ -118,24 +119,24 @@ func (s *sSysSms) AllowSend(ctx context.Context, models *entity.SysSmsLog, cfg *
 	if cfg == nil {
 		cfg, err = config.GetSms(ctx)
 		if err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericConfigurationError("短信配置"), err)
 		}
 	}
 
 	if cfg.SmsMinInterval > 0 && gtime.Now().Before(models.CreatedAt.Add(time.Second*time.Duration(cfg.SmsMinInterval))) {
-		err = gerror.New("发送频繁，请稍后再试！")
+		err = errs.New(ierrs.ErrSysSmsSendTooFrequent)
 		return
 	}
 
 	if cfg.SmsMaxIpLimit > 0 {
 		count, err := s.NowDayIpSendCount(ctx, models.Event)
 		if err != nil {
-			return err
+			return errs.WrapIfNoCode(ierrs.GenericQueryFailed("短信记录"), err)
 		}
 
 		if count >= cfg.SmsMaxIpLimit {
-			err = gerror.New("今天发送短信过多，请次日后再试！")
-			return err
+			err = errs.New(ierrs.ErrSysSmsSendDailyLimit)
+			return errs.WrapIfNoCode(ierrs.GenericQueryFailed("短信记录"), err)
 		}
 	}
 	return
@@ -149,7 +150,7 @@ func (s *sSysSms) NowDayIpSendCount(ctx context.Context, event string) (count in
 		Where(columns.Event, event).
 		WhereGTE(columns.CreatedAt, gtime.Now().Format("Y-m-d")).
 		Count(); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("短信记录"), err)
 	}
 	return
 }
@@ -157,20 +158,20 @@ func (s *sSysSms) NowDayIpSendCount(ctx context.Context, event string) (count in
 // 获取配置中的短信模板
 func (s *sSysSms) GetTemplate(ctx context.Context, template string, cfg *model.SmsConfig) (val string, err error) {
 	if template == "" {
-		err = gerror.New("模板不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("模板"))
 		return
 	}
 	if cfg == nil {
 		cfg, err = config.GetSms(ctx)
 		if err != nil {
-			return "", err
+			return "", errs.Wrap(ierrs.GenericConfigurationError("短信配置"), err)
 		}
 	}
 
 	switch cfg.SmsDrive {
 	case consts.SmsDriveAliYun:
 		if len(cfg.AliYunTemplate) == 0 {
-			err = gerror.New("阿里云短信模板尚未配置，请先配置")
+			err = errs.New(ierrs.ErrSysSmsTemplateAliyunUnconfigured)
 			return
 		}
 		for _, v := range cfg.AliYunTemplate {
@@ -178,9 +179,11 @@ func (s *sSysSms) GetTemplate(ctx context.Context, template string, cfg *model.S
 				return v.Value, nil
 			}
 		}
+		err = errs.New(ierrs.ErrSysSmsTemplateNotFound, template)
+		return
 	case consts.SmsDriveTencent:
 		if len(cfg.TencentTemplate) == 0 {
-			err = gerror.New("腾讯云短信模板尚未配置，请先配置")
+			err = errs.New(ierrs.ErrSysSmsTemplateTencentUnconfigured)
 			return
 		}
 		for _, v := range cfg.TencentTemplate {
@@ -188,8 +191,10 @@ func (s *sSysSms) GetTemplate(ctx context.Context, template string, cfg *model.S
 				return v.Value, nil
 			}
 		}
+		err = errs.New(ierrs.ErrSysSmsTemplateNotFound, template)
+		return
 	default:
-		err = gerror.Newf("暂不支持短信驱动:%v", cfg.SmsDrive)
+		err = errs.New(ierrs.ErrSysSmsDriverUnsupported, cfg.SmsDrive)
 		return
 	}
 	return
@@ -198,17 +203,17 @@ func (s *sSysSms) GetTemplate(ctx context.Context, template string, cfg *model.S
 // VerifyCode 校验验证码
 func (s *sSysSms) VerifyCode(ctx context.Context, in *commondto.VerifySmsCodeInp) (err error) {
 	if in.Event == "" {
-		err = gerror.New("事件不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("事件"))
 		return
 	}
 	if in.Phone == "" {
-		err = gerror.New("手机号不能为空")
+		err = errs.New(ierrs.GenericParameterRequired("手机号"))
 		return
 	}
 
 	cfg, err := config.GetSms(ctx)
 	if err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericConfigurationError("短信配置"), err)
 	}
 
 	var models *entity.SysSmsLog
@@ -219,35 +224,35 @@ func (s *sSysSms) VerifyCode(ctx context.Context, in *commondto.VerifySmsCodeInp
 		OrderDesc(cols.CreatedAt).
 		Limit(1).
 		Scan(&models); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericQueryFailed("短信记录"), err)
 		return
 	}
 
 	if models == nil {
-		err = gerror.New("请先发送验证码")
+		err = errs.New(ierrs.ErrSysSmsCodeSendFirst)
 		return
 	}
 
 	if models.Times >= cfg.SmsMaxIpLimit {
-		err = gerror.New("验证码错误次数过多，请重新发送！")
+		err = errs.New(ierrs.ErrSysSmsCodeRetryLimit)
 		return
 	}
 
 	if in.Event != consts.SmsTemplateCode {
 		if models.Status == consts.CodeStatusUsed {
-			err = gerror.New("验证码已使用，请重新发送！")
+			err = errs.New(ierrs.ErrSysSmsCodeUsed)
 			return
 		}
 	}
 
 	if gtime.Now().After(models.CreatedAt.Add(time.Second * time.Duration(cfg.SmsCodeExpire))) {
-		err = gerror.New("验证码已过期，请重新发送")
+		err = errs.New(ierrs.ErrSysSmsCodeExpired)
 		return
 	}
 
 	if models.Code != in.Code {
 		_, _ = dao.SysSmsLog.Ctx(ctx).WherePri(models.Id).Increment(cols.Times, 1)
-		err = gerror.New("验证码错误！")
+		err = errs.New(ierrs.ErrSysSmsCodeInvalid)
 		return
 	}
 
@@ -256,7 +261,7 @@ func (s *sSysSms) VerifyCode(ctx context.Context, in *commondto.VerifySmsCodeInp
 		cols.Status:    consts.CodeStatusUsed,
 		cols.UpdatedAt: gtime.Now(),
 	}).Update(); err != nil {
-		err = gerror.WrapCode(consts.ErrDB, err)
+		err = errs.Wrap(ierrs.GenericUpdateFailed("短信记录"), err)
 	}
 	return
 }

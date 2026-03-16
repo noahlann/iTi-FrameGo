@@ -4,16 +4,17 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/tree"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/guid"
 )
@@ -77,6 +78,9 @@ func (s *sSysMenu) ListOrPage(ctx context.Context, in *systemdto.MenuQueryInp) (
 	} else {
 		err = mod.Limit(consts.DefaultLimit).Scan(&list)
 	}
+	if err != nil {
+		return nil, 0, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
+	}
 
 	return
 }
@@ -86,10 +90,10 @@ func (s *sSysMenu) Detail(ctx context.Context, id string) (res *systemdto.MenuDe
 	var menu *entity.SysMenu
 	err = dao.SysMenu.Ctx(ctx).WherePri(id).Scan(&menu)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询菜单失败")
+		return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
 	}
 	if menu == nil {
-		return nil, gerror.New("菜单不存在")
+		return nil, errs.New(ierrs.ErrSysMenuNotFound)
 	}
 
 	res = &systemdto.MenuDetailModel{
@@ -117,10 +121,10 @@ func (s *sSysMenu) Create(ctx context.Context, in *systemdto.MenuCreateInp) erro
 	if pid != "" {
 		exists, err := dao.SysMenu.Ctx(ctx).WherePri(pid).Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查父菜单失败")
+			return errs.Wrap(ierrs.ErrSysMenuParentCheckFailed, err)
 		}
 		if !exists {
-			return gerror.New("父菜单不存在")
+			return errs.New(ierrs.ErrSysMenuParentNotFound)
 		}
 	}
 
@@ -130,10 +134,10 @@ func (s *sSysMenu) Create(ctx context.Context, in *systemdto.MenuCreateInp) erro
 			Where(dao.SysMenu.Columns().AuthCode, in.AuthCode).
 			Exist()
 		if err != nil {
-			return gerror.Wrap(err, "检查权限编码失败")
+			return errs.Wrap(ierrs.ErrSysMenuAuthCodeCheckFailed, err)
 		}
 		if exists {
-			return gerror.New("权限编码已存在")
+			return errs.New(ierrs.ErrSysMenuAuthCodeExists)
 		}
 	}
 
@@ -160,7 +164,7 @@ func (s *sSysMenu) Create(ctx context.Context, in *systemdto.MenuCreateInp) erro
 	// 插入数据
 	_, err := dao.SysMenu.Ctx(ctx).Data(menu).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建菜单失败")
+		return errs.Wrap(ierrs.ErrSysMenuCreateFailed, err)
 	}
 
 	return nil
@@ -171,13 +175,13 @@ func (s *sSysMenu) Update(ctx context.Context, in *systemdto.MenuUpdateInp) erro
 	// 检查菜单是否存在
 	exists, err := dao.SysMenu.Ctx(ctx).WherePri(in.Id).Exist()
 	if err != nil {
-		return gerror.Wrap(err, "检查菜单失败")
+		return errs.Wrap(ierrs.ErrSysMenuCheckFailed, err)
 	}
 	if !exists {
-		return gerror.New("菜单不存在")
+		return errs.New(ierrs.ErrSysMenuNotFound)
 	}
 
-	return dao.SysMenu.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err = dao.SysMenu.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 如果修改了父菜单
 		if in.Pid != nil {
 			newPid := tree.NormalizePid(*in.Pid)
@@ -185,25 +189,25 @@ func (s *sSysMenu) Update(ctx context.Context, in *systemdto.MenuUpdateInp) erro
 			// 检查是否将菜单移动到自己或子菜单下（循环引用）
 			if newPid != "" {
 				if newPid == in.Id {
-					return gerror.New("不能将菜单移动到自己下面")
+					return errs.New(ierrs.ErrSysMenuMoveSelf)
 				}
 
 				// 检查新父菜单是否是当前菜单的子孙菜单
 				isDescendant, err := s.isDescendant(ctx, in.Id, newPid)
 				if err != nil {
-					return err
+					return errs.WrapIfNoCode(ierrs.ErrSysMenuDescendantCheckFailed, err)
 				}
 				if isDescendant {
-					return gerror.New("不能将菜单移动到其子菜单下")
+					return errs.New(ierrs.ErrSysMenuMoveDescendant)
 				}
 
 				// 检查新父菜单是否存在
 				exists, err := dao.SysMenu.Ctx(ctx).WherePri(newPid).Exist()
 				if err != nil {
-					return gerror.Wrap(err, "检查父菜单失败")
+					return errs.Wrap(ierrs.ErrSysMenuParentCheckFailed, err)
 				}
 				if !exists {
-					return gerror.New("父菜单不存在")
+					return errs.New(ierrs.ErrSysMenuParentNotFound)
 				}
 			}
 		}
@@ -215,23 +219,30 @@ func (s *sSysMenu) Update(ctx context.Context, in *systemdto.MenuUpdateInp) erro
 				WhereNot(dao.SysMenu.Columns().Id, in.Id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查权限编码失败")
+				return errs.Wrap(ierrs.ErrSysMenuAuthCodeCheckFailed, err)
 			}
 			if exists {
-				return gerror.New("权限编码已存在")
+				return errs.New(ierrs.ErrSysMenuAuthCodeExists)
 			}
 		}
 
 		// 更新菜单
 		_, err := dao.SysMenu.Ctx(ctx).TX(tx).Data(in).WherePri(in.Id).OmitNil().Update()
-		return err
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysMenuUpdateFailed, err)
+		}
+		return nil
 	})
+	if err != nil {
+		return errs.WrapIfNoCode(ierrs.ErrSysMenuUpdateFailed, err)
+	}
+	return nil
 }
 
 // Delete 删除菜单
 func (s *sSysMenu) Delete(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
-		return gerror.New("请选择要删除的菜单")
+		return errs.New(ierrs.ErrSysMenuDeleteSelectionRequired)
 	}
 
 	return dao.SysMenu.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -241,10 +252,10 @@ func (s *sSysMenu) Delete(ctx context.Context, ids []string) error {
 				Where(dao.SysMenu.Columns().Pid, id).
 				Exist()
 			if err != nil {
-				return gerror.Wrap(err, "检查子菜单失败")
+				return errs.Wrap(ierrs.ErrSysMenuChildrenCheckFailed, err)
 			}
 			if hasChildren {
-				return gerror.Newf("菜单[%s]存在子菜单，无法删除", id)
+				return errs.New(ierrs.ErrSysMenuChildrenExists)
 			}
 
 			// 删除角色菜单关联
@@ -252,13 +263,13 @@ func (s *sSysMenu) Delete(ctx context.Context, ids []string) error {
 				Where(dao.SysRoleMenu.Columns().MenuId, id).
 				Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除角色菜单关联失败")
+				return errs.Wrap(ierrs.ErrSysMenuRoleRelationDeleteFailed, err)
 			}
 
 			// 删除菜单
 			_, err = dao.SysMenu.Ctx(ctx).TX(tx).WherePri(id).Delete()
 			if err != nil {
-				return gerror.Wrap(err, "删除菜单失败")
+				return errs.Wrap(ierrs.ErrSysMenuDeleteFailed, err)
 			}
 		}
 		return nil
@@ -277,7 +288,7 @@ func (s *sSysMenu) GetMenuTree(ctx context.Context, pid string) ([]*systemdto.Me
 	var menus []*entity.SysMenu
 	err := mod.Order(dao.SysMenu.Columns().Sort + " ASC").Scan(&menus)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询菜单失败")
+		return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
 	}
 
 	// 构建树节点
@@ -319,7 +330,7 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 	if userId == "" {
 		user := token.GetFullUser(ctx)
 		if user == nil {
-			return nil, gerror.New("未登录")
+			return nil, token.ErrNotLogin
 		}
 		userId = user.Id
 	}
@@ -330,7 +341,7 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 		Where(dao.SysUserRole.Columns().UserId, userId).
 		Scan(&userRoles)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询用户角色失败")
+		return nil, errs.Wrap(ierrs.ErrSysMenuUserRolesQueryFailed, err)
 	}
 
 	if len(userRoles) == 0 {
@@ -349,7 +360,7 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 		WhereIn(dao.SysRoleMenu.Columns().RoleId, roleIds).
 		Scan(&roleMenus)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询角色菜单失败")
+		return nil, errs.Wrap(ierrs.ErrSysMenuRoleMenusQueryFailed, err)
 	}
 
 	if len(roleMenus) == 0 {
@@ -376,7 +387,7 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 		Order(dao.SysMenu.Columns().Sort + " ASC").
 		Scan(&menus)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询菜单失败")
+		return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
 	}
 
 	// 构建树节点
@@ -452,7 +463,10 @@ func (s *sSysMenu) Status(ctx context.Context, in *systemdto.MenuStatusInp) erro
 		Data(dao.SysMenu.Columns().Status, in.Status).
 		WherePri(in.Id).
 		Update()
-	return err
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysMenuStatusUpdateFailed, err)
+	}
+	return nil
 }
 
 // isDescendant 检查 targetId 是否是 ancestorId 的子孙菜单
@@ -460,7 +474,7 @@ func (s *sSysMenu) isDescendant(ctx context.Context, ancestorId, targetId string
 	var menu *entity.SysMenu
 	err := dao.SysMenu.Ctx(ctx).WherePri(targetId).Scan(&menu)
 	if err != nil {
-		return false, err
+		return false, errs.Wrap(ierrs.ErrSysMenuDescendantCheckFailed, err)
 	}
 	if menu == nil {
 		return false, nil
@@ -475,7 +489,10 @@ func (s *sSysMenu) isDescendant(ctx context.Context, ancestorId, targetId string
 
 		var parent *entity.SysMenu
 		err = dao.SysMenu.Ctx(ctx).Fields(dao.SysMenu.Columns().Pid).WherePri(currentPid).Scan(&parent)
-		if err != nil || parent == nil {
+		if err != nil {
+			return false, errs.Wrap(ierrs.ErrSysMenuDescendantCheckFailed, err)
+		}
+		if parent == nil {
 			break
 		}
 		currentPid = parent.Pid

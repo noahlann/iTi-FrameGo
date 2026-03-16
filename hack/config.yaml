@@ -20,6 +20,9 @@ gfcli:
       prefixes: 
       - github.com/gogf
       - iTi-FrameGo
+    ctrl:
+      clear: false
+      merge: true
   docker:
     build: "-a amd64 -s linux -p temp -ew"
     tagPrefixes:

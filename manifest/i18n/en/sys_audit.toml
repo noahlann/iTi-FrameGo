@@ -1,0 +1,9 @@
+# System audit error messages
+
+"sys.audit.write.failed" = "Failed to write audit logs"
+"sys.audit.list.query.failed" = "Failed to query audit-log list"
+"sys.audit.detail.query.failed" = "Failed to query audit-log detail"
+"sys.audit.notfound" = "Audit log not found"
+"sys.audit.stats.query.failed" = "Failed to query audit-log statistics"
+"sys.audit.delete.failed" = "Failed to delete audit logs"
+"sys.audit.clean.failed" = "Failed to clean audit logs"

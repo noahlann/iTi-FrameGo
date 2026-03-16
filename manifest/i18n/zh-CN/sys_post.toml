@@ -1,0 +1,14 @@
+# 系统岗位错误消息
+
+"sys.post.query.failed" = "查询岗位失败"
+"sys.post.notfound" = "岗位不存在"
+"sys.post.name.check.failed" = "检查岗位名称失败"
+"sys.post.name.exists" = "岗位名称已存在"
+"sys.post.create.failed" = "创建岗位失败"
+"sys.post.check.failed" = "检查岗位失败"
+"sys.post.update.failed" = "更新岗位失败"
+"sys.post.delete.selection.required" = "请选择要删除的岗位"
+"sys.post.users.check.failed" = "检查岗位用户失败"
+"sys.post.users.exists" = "岗位[%s]下存在用户，无法删除"
+"sys.post.delete.failed" = "删除岗位失败"
+"sys.post.status.update.failed" = "更新岗位状态失败"

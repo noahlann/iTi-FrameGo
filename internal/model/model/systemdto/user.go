@@ -53,7 +53,7 @@ type UserCreateInp struct {
 
 // 编辑用户输入参数
 type UserUpdateInp struct {
-	Id       string  `json:"id"           dc:"主键ID"`
+	Id       string  `json:"id" p:"id" dc:"主键ID"`
 	Type     *string `json:"type"         dc:"用户类型"`
 	Username *string `json:"username"     dc:"用户名"`
 	Phone    *string `json:"phone"        dc:"手机号码"`

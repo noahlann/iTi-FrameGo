@@ -21,7 +21,7 @@ func (in *BlacklistListInp) Filter(ctx context.Context) (err error) {
 // BlacklistStatusInp 更新状态
 type BlacklistStatusInp struct {
 	basedto.IdInp
-	Status int `json:"status" v:"required|in:0,1#状态不能为空|状态值不正确"`
+	Status int `json:"status" v:"required|in:0,1#validation.status.required|validation.status.invalid"`
 }
 
 func (in *BlacklistStatusInp) Filter(ctx context.Context) (err error) {

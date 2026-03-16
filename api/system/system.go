@@ -14,12 +14,13 @@ import (
 	"iTi-FrameGo/api/system/dept"
 	"iTi-FrameGo/api/system/dict"
 	"iTi-FrameGo/api/system/event"
-	"iTi-FrameGo/api/system/file"
 	"iTi-FrameGo/api/system/log"
 	"iTi-FrameGo/api/system/menu"
+	"iTi-FrameGo/api/system/nos"
 	"iTi-FrameGo/api/system/post"
 	"iTi-FrameGo/api/system/resource"
 	"iTi-FrameGo/api/system/role"
+	"iTi-FrameGo/api/system/scheduler"
 	"iTi-FrameGo/api/system/user"
 )
 
@@ -107,15 +108,6 @@ type ISystemEvent interface {
 	Delete(ctx context.Context, req *event.DeleteReq) (res *event.DeleteRes, err error)
 }
 
-type ISystemFile interface {
-	Detail(ctx context.Context, req *file.DetailReq) (res *file.DetailRes, err error)
-	List(ctx context.Context, req *file.ListReq) (res *file.ListRes, err error)
-	Page(ctx context.Context, req *file.PageReq) (res *file.PageRes, err error)
-	Update(ctx context.Context, req *file.UpdateReq) (res *file.UpdateRes, err error)
-	Delete(ctx context.Context, req *file.DeleteReq) (res *file.DeleteRes, err error)
-	Stats(ctx context.Context, req *file.StatsReq) (res *file.StatsRes, err error)
-}
-
 type ISystemLog interface {
 	EmsLogList(ctx context.Context, req *log.EmsLogListReq) (res *log.EmsLogListRes, err error)
 	EmsLogPage(ctx context.Context, req *log.EmsLogPageReq) (res *log.EmsLogPageRes, err error)
@@ -147,6 +139,21 @@ type ISystemMenu interface {
 	Status(ctx context.Context, req *menu.StatusReq) (res *menu.StatusRes, err error)
 }
 
+type ISystemNos interface {
+	Rename(ctx context.Context, req *nos.RenameReq) (res *nos.RenameRes, err error)
+	Delete(ctx context.Context, req *nos.DeleteReq) (res *nos.DeleteRes, err error)
+	UpdateVirtualPath(ctx context.Context, req *nos.UpdateVirtualPathReq) (res *nos.UpdateVirtualPathRes, err error)
+	UpdateTags(ctx context.Context, req *nos.UpdateTagsReq) (res *nos.UpdateTagsRes, err error)
+	VersionList(ctx context.Context, req *nos.VersionListReq) (res *nos.VersionListRes, err error)
+	RestoreVersion(ctx context.Context, req *nos.RestoreVersionReq) (res *nos.RestoreVersionRes, err error)
+	CreateShare(ctx context.Context, req *nos.CreateShareReq) (res *nos.CreateShareRes, err error)
+	RevokeShare(ctx context.Context, req *nos.RevokeShareReq) (res *nos.RevokeShareRes, err error)
+	CreateMigrationTask(ctx context.Context, req *nos.CreateMigrationTaskReq) (res *nos.CreateMigrationTaskRes, err error)
+	GetMigrationTask(ctx context.Context, req *nos.GetMigrationTaskReq) (res *nos.GetMigrationTaskRes, err error)
+	RetryMigrationTask(ctx context.Context, req *nos.RetryMigrationTaskReq) (res *nos.RetryMigrationTaskRes, err error)
+	CancelMigrationTask(ctx context.Context, req *nos.CancelMigrationTaskReq) (res *nos.CancelMigrationTaskRes, err error)
+}
+
 type ISystemPost interface {
 	List(ctx context.Context, req *post.ListReq) (res *post.ListRes, err error)
 	Page(ctx context.Context, req *post.PageReq) (res *post.PageRes, err error)
@@ -164,7 +171,6 @@ type ISystemResource interface {
 	Create(ctx context.Context, req *resource.CreateReq) (res *resource.CreateRes, err error)
 	Update(ctx context.Context, req *resource.UpdateReq) (res *resource.UpdateRes, err error)
 	Delete(ctx context.Context, req *resource.DeleteReq) (res *resource.DeleteRes, err error)
-	Sync(ctx context.Context, req *resource.SyncReq) (res *resource.SyncRes, err error)
 	Group(ctx context.Context, req *resource.GroupReq) (res *resource.GroupRes, err error)
 	Status(ctx context.Context, req *resource.StatusReq) (res *resource.StatusRes, err error)
 	CheckCode(ctx context.Context, req *resource.CheckCodeReq) (res *resource.CheckCodeRes, err error)
@@ -180,6 +186,22 @@ type ISystemRole interface {
 	Tree(ctx context.Context, req *role.TreeReq) (res *role.TreeRes, err error)
 	Status(ctx context.Context, req *role.StatusReq) (res *role.StatusRes, err error)
 	CheckCode(ctx context.Context, req *role.CheckCodeReq) (res *role.CheckCodeRes, err error)
+}
+
+type ISystemScheduler interface {
+	TaskPage(ctx context.Context, req *scheduler.TaskPageReq) (res *scheduler.TaskPageRes, err error)
+	TaskList(ctx context.Context, req *scheduler.TaskListReq) (res *scheduler.TaskListRes, err error)
+	TaskDetail(ctx context.Context, req *scheduler.TaskDetailReq) (res *scheduler.TaskDetailRes, err error)
+	TaskCreate(ctx context.Context, req *scheduler.TaskCreateReq) (res *scheduler.TaskCreateRes, err error)
+	TaskUpdate(ctx context.Context, req *scheduler.TaskUpdateReq) (res *scheduler.TaskUpdateRes, err error)
+	TaskDelete(ctx context.Context, req *scheduler.TaskDeleteReq) (res *scheduler.TaskDeleteRes, err error)
+	TaskEnable(ctx context.Context, req *scheduler.TaskEnableReq) (res *scheduler.TaskEnableRes, err error)
+	TaskDisable(ctx context.Context, req *scheduler.TaskDisableReq) (res *scheduler.TaskDisableRes, err error)
+	TaskTrigger(ctx context.Context, req *scheduler.TaskTriggerReq) (res *scheduler.TaskTriggerRes, err error)
+	LogPage(ctx context.Context, req *scheduler.LogPageReq) (res *scheduler.LogPageRes, err error)
+	LogDetail(ctx context.Context, req *scheduler.LogDetailReq) (res *scheduler.LogDetailRes, err error)
+	LogDelete(ctx context.Context, req *scheduler.LogDeleteReq) (res *scheduler.LogDeleteRes, err error)
+	HandlerList(ctx context.Context, req *scheduler.HandlerListReq) (res *scheduler.HandlerListRes, err error)
 }
 
 type ISystemUser interface {

@@ -3,7 +3,7 @@ package casbin
 import (
 	"context"
 	"encoding/json"
-	"iTi-FrameGo/internal/global"
+	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/library/token"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,7 +16,7 @@ import (
 // conditions: 可选的条件参数（用于条件权限判断）
 func CheckPermission(ctx context.Context, permissionCode string, conditions ...map[string]any) (bool, error) {
 	if Enforcer == nil {
-		return false, gerror.New("Casbin Enforcer未初始化")
+		return false, gerror.New("权限引擎未初始化")
 	}
 
 	if permissionCode == "" {
@@ -27,7 +27,7 @@ func CheckPermission(ctx context.Context, permissionCode string, conditions ...m
 	// 获取当前用户信息
 	user := token.GetFullUser(ctx)
 	if user == nil {
-		return false, gerror.New("用户未登录")
+		return false, token.ErrNotLogin
 	}
 
 	// 操作默认为 "*"（匹配所有操作）
@@ -38,7 +38,7 @@ func CheckPermission(ctx context.Context, permissionCode string, conditions ...m
 	if len(conditions) > 0 && conditions[0] != nil {
 		condBytes, err := json.Marshal(conditions[0])
 		if err != nil {
-			return false, gerror.Wrap(err, "条件序列化失败")
+			return false, gerror.Wrap(err, "权限条件序列化失败")
 		}
 		condStr = string(condBytes)
 	} else {
@@ -69,7 +69,7 @@ func CheckPerm(ctx context.Context, permCode string, conditions ...map[string]an
 // CheckPermissionWithRequest 从请求中提取权限码并检查权限（自动构建条件）
 func CheckPermissionWithRequest(ctx context.Context, r *ghttp.Request) (bool, error) {
 	// 从路由中提取权限码
-	route := global.GetRequestRoute(r)
+	route := routemeta.GetRequestRoute(r)
 	if route == nil {
 		// 如果没有路由信息，默认允许（向后兼容）
 		return true, nil
@@ -128,7 +128,7 @@ func buildSecureConditions(ctx context.Context, r *ghttp.Request) map[string]any
 func CheckDataPermission(ctx context.Context, permCode string, data map[string]any) (bool, error) {
 	user := token.GetFullUser(ctx)
 	if user == nil {
-		return false, gerror.New("用户未登录")
+		return false, token.ErrNotLogin
 	}
 
 	// 构建条件：合并用户信息和数据信息
@@ -167,7 +167,7 @@ func CheckOwnerOrPerm(ctx context.Context, permCode string, ownerId string) bool
 // CheckPermissionWithAction 检查权限（带操作）
 func CheckPermissionWithAction(ctx context.Context, permissionCode, action string, conditions ...map[string]any) (bool, error) {
 	if Enforcer == nil {
-		return false, gerror.New("Casbin Enforcer未初始化")
+		return false, gerror.New("权限引擎未初始化")
 	}
 
 	if permissionCode == "" {
@@ -176,7 +176,7 @@ func CheckPermissionWithAction(ctx context.Context, permissionCode, action strin
 
 	user := token.GetFullUser(ctx)
 	if user == nil {
-		return false, gerror.New("用户未登录")
+		return false, token.ErrNotLogin
 	}
 
 	// 构建条件JSON字符串
@@ -184,7 +184,7 @@ func CheckPermissionWithAction(ctx context.Context, permissionCode, action strin
 	if len(conditions) > 0 && conditions[0] != nil {
 		condBytes, err := json.Marshal(conditions[0])
 		if err != nil {
-			return false, gerror.Wrap(err, "条件序列化失败")
+			return false, gerror.Wrap(err, "权限条件序列化失败")
 		}
 		condStr = string(condBytes)
 	} else {
@@ -204,4 +204,3 @@ func CheckPermissionWithAction(ctx context.Context, permissionCode, action strin
 
 	return false, nil
 }
-

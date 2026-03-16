@@ -3,6 +3,7 @@ package response
 import (
 	"iTi-FrameGo/internal/library/contexts"
 	"iTi-FrameGo/internal/model"
+	"iTi-FrameGo/utility/errs"
 	"net/http"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -26,7 +27,7 @@ func ExitWithCode(r *ghttp.Request, code int, key string, message ...string) {
 	if len(message) > 0 && message[0] != "" {
 		msg = message[0]
 	}
-	r.SetError(gerror.NewCode(gcode.New(code, key, nil), msg))
+	r.SetError(gerror.NewCode(errs.Code(code, key), msg))
 	r.Exit()
 }
 
@@ -44,7 +45,7 @@ func ExitWithCodeAndStatus(r *ghttp.Request, httpStatus, code int, key string, m
 		msg = message[0]
 	}
 	r.Response.WriteStatus(httpStatus)
-	r.SetError(gerror.NewCode(gcode.New(code, key, nil), msg))
+	r.SetError(gerror.NewCode(errs.Code(code, key), msg))
 	r.Exit()
 }
 

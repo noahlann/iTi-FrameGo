@@ -1,10 +1,10 @@
 package storager
 
 import (
-	"io"
+	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gfile"
 )
 
 // 文件归属分类
@@ -115,6 +115,22 @@ var (
 	}
 )
 
+// getFileExt 获取文件扩展名（不含点号，如 "jpg"）
+func getFileExt(filename string) string {
+	ext := gfile.Ext(filename)
+	return strings.TrimPrefix(ext, ".")
+}
+
+// getFileMimeType 获取文件MIME类型（内部使用）
+func getFileMimeType(ext string) string {
+	return GetFileMimeType(ext)
+}
+
+// getFileKind 获取文件分类（内部使用）
+func getFileKind(ext string) string {
+	return GetFileKind(ext)
+}
+
 // IsImgType 判断是否为图片
 func IsImgType(ext string) bool {
 	_, ok := imgType[ext]
@@ -189,13 +205,4 @@ func GetFileKind(ext string) string {
 		return KindZip
 	}
 	return KindOther
-}
-
-// UploadFileByte 获取上传文件的byte
-func UploadFileByte(file *ghttp.UploadFile) ([]byte, error) {
-	open, err := file.Open()
-	if err != nil {
-		return nil, err
-	}
-	return io.ReadAll(open)
 }

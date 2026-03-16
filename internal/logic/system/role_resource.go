@@ -4,15 +4,16 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/eventdto"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -30,11 +31,11 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 	var role entity.SysRole
 	err := dao.SysRole.Ctx(ctx).WherePri(roleId).Scan(&role)
 	if err != nil {
-		return gerror.Wrap(err, "查询角色失败")
+		return errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
 	if role.Code == "" {
-		return gerror.New("角色编码为空")
+		return errs.New(ierrs.ErrSysRoleCodeEmpty)
 	}
 
 	// 查询旧的权限列表（用于审计）
@@ -71,7 +72,7 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 			Where(dao.SysRoleResource.Columns().RoleId, roleId).
 			Delete()
 		if err != nil {
-			return gerror.Wrap(err, "删除现有权限失败")
+			return errs.Wrap(ierrs.ErrSysRolePermissionCurrentDeleteFailed, err)
 		}
 
 		// 添加新权限
@@ -97,7 +98,7 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 		if len(roleResources) > 0 {
 			_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).Data(roleResources).Insert()
 			if err != nil {
-				return gerror.Wrap(err, "添加权限失败")
+				return errs.Wrap(ierrs.ErrSysRolePermissionAddFailed, err)
 			}
 		}
 
@@ -105,7 +106,7 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 	})
 
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysRolePermissionAddFailed, err)
 	}
 
 	// 事务提交成功后，发布事件
@@ -133,7 +134,7 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 	result, err := event.PublishSync(consts.EventRolePermissionUpdated, payload, event.WithContext(ctx))
 	if err != nil {
 		g.Log().Errorf(ctx, "发布角色权限更新事件失败: %v", err)
-		return gerror.Wrap(err, "发布权限更新事件失败")
+		return errs.Wrap(ierrs.ErrSysRolePermissionUpdateEventPublishFailed, err)
 	}
 
 	// 检查事件处理结果
@@ -145,7 +146,7 @@ func (s *sSysUser) UpdateRoleResources(ctx context.Context, roleId string, resou
 				g.Log().Errorf(ctx, "处理器 %s 执行失败: %v", hr.HandlerName, hr.Error)
 			}
 		}
-		return gerror.New("权限同步失败，请查看日志")
+		return errs.New(ierrs.ErrSysRolePermissionSyncFailed)
 	}
 
 	g.Log().Infof(ctx, "角色权限更新成功: roleId=%s, roleCode=%s", roleId, role.Code)
@@ -161,5 +162,8 @@ func (s *sSysUser) GetRoleResources(ctx context.Context, roleId string) ([]entit
 		OrderAsc(dao.SysRoleResource.Columns().ResourceCode).
 		Scan(&roleResources)
 
-	return roleResources, err
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysRolePermissionsQueryFailed, err)
+	}
+	return roleResources, nil
 }

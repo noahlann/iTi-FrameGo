@@ -60,7 +60,7 @@ type MenuCreateInp struct {
 
 // 更新菜单输入参数
 type MenuUpdateInp struct {
-	Id        string      `json:"id" v:"required" dc:"菜单ID"`
+	Id        string      `json:"id" p:"id" v:"required" dc:"菜单ID"`
 	Pid       *string     `json:"pid" dc:"父菜单ID"`
 	Name      *string     `json:"name" v:"length:1,50" dc:"菜单名称"`
 	Type      *string     `json:"type" v:"in:menu,button" dc:"菜单类型"`

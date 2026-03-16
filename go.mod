@@ -1,6 +1,6 @@
 module iTi-FrameGo
 
-go 1.24.1
+go 1.26.1
 
 require (
 	github.com/IBM/sarama v1.46.3
@@ -11,9 +11,10 @@ require (
 	github.com/aliyun/aliyun-oss-go-sdk v3.0.2+incompatible
 	github.com/apache/rocketmq-client-go/v2 v2.1.2
 	github.com/casbin/casbin/v2 v2.132.0
-	github.com/click33/sa-token-go/core v0.1.6
-	github.com/click33/sa-token-go/storage/memory v0.1.6
-	github.com/click33/sa-token-go/stputil v0.1.6
+	github.com/click33/sa-token-go/core v0.1.7
+	github.com/click33/sa-token-go/storage/memory v0.1.7
+	github.com/click33/sa-token-go/stputil v0.1.7
+	github.com/disintegration/imaging v1.6.2
 	github.com/forgoer/openssl v1.8.0
 	github.com/gogf/gf/contrib/drivers/mysql/v2 v2.10.0
 	github.com/gogf/gf/contrib/nosql/redis/v2 v2.10.0
@@ -24,6 +25,7 @@ require (
 	github.com/qiniu/go-sdk/v7 v7.25.5
 	github.com/r3labs/diff/v3 v3.0.2
 	github.com/redis/go-redis/v9 v9.12.1
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/silenceper/wechat/v2 v2.1.11
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.3
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.1.49
@@ -32,6 +34,7 @@ require (
 	github.com/xuri/excelize/v2 v2.10.0
 	go.opentelemetry.io/otel v1.39.0
 	golang.org/x/crypto v0.46.0
+	golang.org/x/image v0.33.0
 )
 
 require (
@@ -54,7 +57,6 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.3.0 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
-	github.com/disintegration/imaging v1.6.2 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/eapache/go-resiliency v1.7.0 // indirect
 	github.com/eapache/go-xerial-snappy v0.0.0-20230731223053-c322873962e3 // indirect
@@ -130,7 +132,6 @@ require (
 	go.opentelemetry.io/otel/sdk v1.39.0 // indirect
 	go.opentelemetry.io/otel/trace v1.39.0 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
-	golang.org/x/image v0.33.0 // indirect
 	golang.org/x/net v0.48.0 // indirect
 	golang.org/x/sync v0.19.0 // indirect
 	golang.org/x/sys v0.39.0 // indirect

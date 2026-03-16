@@ -39,7 +39,7 @@ type DictTypeCreateInp struct {
 
 // 更新字典类型输入参数
 type DictTypeUpdateInp struct {
-	Id   string  `json:"id" v:"required" dc:"字典类型ID"`
+	Id   string  `json:"id" p:"id" v:"required" dc:"字典类型ID"`
 	Name *string `json:"name" v:"length:1,50" dc:"类型名称"`
 	Code *string `json:"code" v:"length:1,50" dc:"类型编码"`
 	Sort *int    `json:"sort" dc:"排序"`
@@ -93,7 +93,7 @@ type DictDataCreateInp struct {
 
 // 更新字典数据输入参数
 type DictDataUpdateInp struct {
-	Id        string  `json:"id" v:"required" dc:"字典数据ID"`
+	Id        string  `json:"id" p:"id" v:"required" dc:"字典数据ID"`
 	TypeCode  *string `json:"typeCode" dc:"类型编码"`
 	Label     *string `json:"label" v:"length:1,50" dc:"标签"`
 	Value     *string `json:"value" v:"length:1,100" dc:"值"`

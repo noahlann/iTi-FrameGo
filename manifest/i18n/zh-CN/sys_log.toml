@@ -1,0 +1,8 @@
+# 系统请求日志错误消息
+
+"sys.log.write.failed" = "写入请求日志失败"
+"sys.log.detail.query.failed" = "查询请求日志详情失败"
+"sys.log.delete.failed" = "删除请求日志失败"
+"sys.log.list.query.failed" = "查询请求日志列表失败"
+"sys.log.user.query.failed" = "查询日志关联用户失败"
+"sys.log.user.anonymous" = "游客"

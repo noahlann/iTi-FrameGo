@@ -12,12 +12,13 @@ iTi-FrameGo 是基于 GoFrame V2 的企业级快速开发框架，实现了基�
 
 ### 开发运行
 ```bash
-# 运行应用（HTTP + Queue 服务）
+# 运行应用（Scheduler + HTTP + Queue 服务）
 go run main.go
 
 # 运行指定服务
 go run main.go http    # 仅 HTTP 服务
 go run main.go queue   # 仅队列消费者
+go run main.go scheduler # 仅任务调度器
 ```
 
 ### 代码生成
@@ -285,11 +286,12 @@ dao.SysMenu.Hook(isort.NewHook(dao.SysMenu, isort.Config{
 ## 启动流程
 
 1. `main.go` 初始化上下文并调用 `global.Init(ctx)`
-2. `global.Init()` 设置时区、缓存适配器、事件总线、token 系统
-3. `cmd.Main.Run(ctx)` 启动所有服务（默认 HTTP + Queue）
-4. HTTP 服务器从 `internal/router/` 注册路由
-5. 中间件链处理请求
-6. 控制器委托给服务接口 → logic 实现 → DAO
+2. `global.Init()` 设置时区、缓存适配器、事件总线、token、Storager 等基础设施
+3. `cmd.Main.Run(ctx)` 启动所有服务（默认 Scheduler + HTTP + Queue）
+4. `scheduler` 由 `cmd` 层负责启动，而不是在全局初始化阶段隐式启动
+5. HTTP 服务器从 `internal/router/` 注册路由
+6. 中间件链处理请求
+7. 控制器委托给服务接口 → logic 实现 → DAO
 
 ## 测试
 

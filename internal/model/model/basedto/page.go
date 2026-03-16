@@ -14,8 +14,8 @@ type IPage interface {
 
 // PageReq 分页请求
 type PageReq struct {
-	Page     *int `json:"page" example:"1" d:"1" v:"page@min:1#分页页码不能小于1"  dc:"当前页码"`
-	PageSize *int `json:"pageSize" example:"10" d:"10" v:"pageSize@min:1|max:2000#每页条数必须在1到2000之间" dc:"每页条数"`
+	Page     *int `json:"page" example:"1" d:"1" v:"page@min:1#validation.page.min"  dc:"当前页码"`
+	PageSize *int `json:"pageSize" example:"10" d:"10" v:"pageSize@min:1|max:2000#validation.page_size.range" dc:"每页条数"`
 }
 
 func (p *PageReq) GetPage() int {

@@ -1,0 +1,15 @@
+# System resource error messages
+
+"sys.resource.query.failed" = "Failed to query resource"
+"sys.resource.notfound" = "Resource not found"
+"sys.resource.code.check.failed" = "Failed to check permission code"
+"sys.resource.code.exists" = "Permission code already exists"
+"sys.resource.create.failed" = "Failed to create resource"
+"sys.resource.check.failed" = "Failed to check resource"
+"sys.resource.role_relation.sync.failed" = "Failed to sync role-resource relations"
+"sys.resource.update.failed" = "Failed to update resource"
+"sys.resource.delete.selection.required" = "Please select resources to delete"
+"sys.resource.role_relation.delete.failed" = "Failed to delete role-resource relations"
+"sys.resource.delete.failed" = "Failed to delete resource"
+"sys.resource.status.update.failed" = "Failed to update resource status"
+"sys.resource.sync.todo" = "Resource sync is not implemented yet"

@@ -15,14 +15,24 @@ import (
 type IApiAuth interface {
 	PasswordLogin(ctx context.Context, req *auth.PasswordLoginReq) (res *auth.PasswordLoginRes, err error)
 	CodeLogin(ctx context.Context, req *auth.CodeLoginReq) (res *auth.CodeLoginRes, err error)
+	Register(ctx context.Context, req *auth.RegisterReq) (res *auth.RegisterRes, err error)
 	RefreshToken(ctx context.Context, req *auth.RefreshTokenReq) (res *auth.RefreshTokenRes, err error)
 	Logout(ctx context.Context, req *auth.LogoutReq) (res *auth.LogoutRes, err error)
 }
 
 type IApiCommon interface {
-	FilePreview(ctx context.Context, req *common.FilePreviewReq) (res *common.FilePreviewRes, err error)
-	FileDownload(ctx context.Context, req *common.FileDownloadReq) (res *common.FileDownloadRes, err error)
-	FileThumbnail(ctx context.Context, req *common.FileThumbnailReq) (res *common.FileThumbnailRes, err error)
+	ObjectUpload(ctx context.Context, req *common.ObjectUploadReq) (res *common.ObjectUploadRes, err error)
+	ObjectOverwrite(ctx context.Context, req *common.ObjectOverwriteReq) (res *common.ObjectOverwriteRes, err error)
+	MultipartInitiate(ctx context.Context, req *common.MultipartInitiateReq) (res *common.MultipartInitiateRes, err error)
+	MultipartUploadPart(ctx context.Context, req *common.MultipartUploadPartReq) (res *common.MultipartUploadPartRes, err error)
+	MultipartProgress(ctx context.Context, req *common.MultipartProgressReq) (res *common.MultipartProgressRes, err error)
+	MultipartComplete(ctx context.Context, req *common.MultipartCompleteReq) (res *common.MultipartCompleteRes, err error)
+	MultipartAbort(ctx context.Context, req *common.MultipartAbortReq) (res *common.MultipartAbortRes, err error)
+	ObjectPreview(ctx context.Context, req *common.ObjectPreviewReq) (res *common.ObjectPreviewRes, err error)
+	ObjectDownload(ctx context.Context, req *common.ObjectDownloadReq) (res *common.ObjectDownloadRes, err error)
+	ObjectThumbnail(ctx context.Context, req *common.ObjectThumbnailReq) (res *common.ObjectThumbnailRes, err error)
+	ObjectURL(ctx context.Context, req *common.ObjectURLReq) (res *common.ObjectURLRes, err error)
+	ShareAccess(ctx context.Context, req *common.ShareAccessReq) (res *common.ShareAccessRes, err error)
 	SendSmsCode(ctx context.Context, req *common.SendSmsCodeReq) (res *common.SendSmsCodeRes, err error)
 }
 

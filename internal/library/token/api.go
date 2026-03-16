@@ -4,9 +4,10 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/model"
+	"iTi-FrameGo/utility/errs"
 
 	"github.com/click33/sa-token-go/core"
-	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/gconv"
 )
@@ -76,29 +77,32 @@ func FullUser(ctx context.Context, userType ...string) (*model.FullUserModel, er
 	if v, _ := sess.Get(consts.TokenCacheUserKey); v != nil {
 		var fu *model.FullUserModel
 		if err := gconv.Struct(v, &fu); err != nil {
-			return nil, err
+			return nil, errs.Wrap(errs.Code(CodeStorageError, "token.user.cache.decode.failed"), err)
 		}
 		return fu, nil
 	}
 
 	// Session 中没有数据，尝试懒加载
 	loginId, err := saCtx.GetLoginID()
-	if err != nil || loginId == "" {
-		return nil, gerror.New("无法获取登录ID")
+	if err != nil {
+		return nil, errs.Wrap(errs.Code(CodeInvalidParam, "token.loginid.unavailable"), err)
+	}
+	if loginId == "" {
+		return nil, errs.New(errs.Code(CodeInvalidParam, "token.loginid.unavailable"))
 	}
 
 	// 检查是否设置了加载器
 	if fullUserLoader == nil {
-		return nil, gerror.New("用户加载器未设置，请调用 token.SetFullUserLoader")
+		return nil, errs.New(errs.Code(CodeInvalidParam, "token.user.loader.unset"))
 	}
 
 	// 从数据库加载用户信息
 	fu, err := fullUserLoader(ctx, loginId)
 	if err != nil {
-		return nil, gerror.Wrap(err, "从数据库加载用户信息失败")
+		return nil, errs.Wrap(errs.Code(CodeStorageError, "token.user.load.failed"), err)
 	}
 	if fu == nil {
-		return nil, gerror.New("用户不存在")
+		return nil, errs.New(errs.Code(gcode.CodeNotFound.Code(), "token.user.notfound"))
 	}
 
 	// 缓存到 Session
@@ -169,7 +173,7 @@ func KickOut(ctx context.Context, userId string, device ...string) error {
 // 用于角色权限变更时，配合懒加载机制使用
 func ClearUserSessionByRoleCode(ctx context.Context, roleCode string, getUserIdsByRoleCode func(ctx context.Context, roleCode string) ([]string, error)) error {
 	if getUserIdsByRoleCode == nil {
-		return gerror.New("getUserIdsByRoleCode 函数未提供")
+		return errs.New(errs.Code(CodeInvalidParam, "token.role.users_loader.unset"))
 	}
 
 	userIds, err := getUserIdsByRoleCode(ctx, roleCode)

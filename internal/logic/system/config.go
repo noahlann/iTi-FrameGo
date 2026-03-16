@@ -4,14 +4,16 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/types"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -64,7 +66,7 @@ func (s *sSysConfig) ListOrPage(ctx context.Context, in *systemdto.ConfigListInp
 	}
 
 	if err != nil {
-		return nil, 0, gerror.Wrap(err, "查询配置列表失败")
+		return nil, 0, errs.Wrap(ierrs.ErrSysConfigListQueryFailed, err)
 	}
 
 	return &systemdto.ConfigListModel{List: list}, totalCount, nil
@@ -78,11 +80,11 @@ func (s *sSysConfig) Detail(ctx context.Context, in *systemdto.ConfigDetailInp) 
 	cols := dao.SysConfig.Columns()
 
 	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&item); err != nil {
-		return nil, gerror.Wrap(err, "查询配置详情失败")
+		return nil, errs.Wrap(ierrs.ErrSysConfigDetailQueryFailed, err)
 	}
 
 	if item == nil {
-		return nil, gerror.New("配置不存在")
+		return nil, errs.New(ierrs.ErrSysConfigNotFound)
 	}
 
 	return item, nil
@@ -99,16 +101,16 @@ func (s *sSysConfig) Create(ctx context.Context, in *systemdto.ConfigCreateInp) 
 		Where(cols.Key, in.Key).
 		Count()
 	if err != nil {
-		return gerror.Wrap(err, "检查配置键名失败")
+		return errs.Wrap(ierrs.ErrSysConfigKeyCheckFailed, err)
 	}
 	if count > 0 {
-		return gerror.Newf("配置键名 [%s] 在分组 [%s] 中已存在", in.Key, in.Group)
+		return errs.New(ierrs.ErrSysConfigKeyExists)
 	}
 
 	// 插入数据
 	_, err = dao.SysConfig.Ctx(ctx).Data(in).Insert()
 	if err != nil {
-		return gerror.Wrap(err, "创建配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigCreateFailed, err)
 	}
 
 	// 审计日志
@@ -132,10 +134,10 @@ func (s *sSysConfig) Update(ctx context.Context, in *systemdto.ConfigUpdateInp) 
 	// 查询旧数据（用于审计）
 	var oldData *entity.SysConfig
 	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&oldData); err != nil {
-		return gerror.Wrap(err, "查询配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
 	if oldData == nil {
-		return gerror.New("配置不存在")
+		return errs.New(ierrs.ErrSysConfigNotFound)
 	}
 
 	// 更新数据
@@ -144,7 +146,7 @@ func (s *sSysConfig) Update(ctx context.Context, in *systemdto.ConfigUpdateInp) 
 		Data(in).
 		Update()
 	if err != nil {
-		return gerror.Wrap(err, "更新配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigUpdateFailed, err)
 	}
 
 	// 审计日志（记录变更）
@@ -184,20 +186,20 @@ func (s *sSysConfig) Delete(ctx context.Context, in *systemdto.ConfigDeleteInp) 
 	// 查询要删除的配置（用于审计）
 	var configs []*entity.SysConfig
 	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&configs); err != nil {
-		return gerror.Wrap(err, "查询配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
 
 	// 检查是否有系统默认配置
 	for _, cfg := range configs {
 		if cfg.IsDefault {
-			return gerror.Newf("配置项 [%s.%s] 是系统默认配置，不允许删除", cfg.Group, cfg.Key)
+			return errs.New(ierrs.ErrSysConfigDefaultProtected)
 		}
 	}
 
 	// 删除
 	_, err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Delete()
 	if err != nil {
-		return gerror.Wrap(err, "删除配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigDeleteFailed, err)
 	}
 
 	// 审计日志
@@ -223,7 +225,7 @@ func (s *sSysConfig) Reset(ctx context.Context, in *systemdto.ConfigResetInp) er
 	// 查询配置
 	var configs []*entity.SysConfig
 	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&configs); err != nil {
-		return gerror.Wrap(err, "查询配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
 
 	// 批量重置
@@ -238,7 +240,7 @@ func (s *sSysConfig) Reset(ctx context.Context, in *systemdto.ConfigResetInp) er
 			Data(g.Map{cols.Value: cfg.DefaultValue}).
 			Update()
 		if err != nil {
-			return gerror.Wrapf(err, "重置配置 [%s] 失败", cfg.Key)
+			return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigResetFailed, cfg.Key), err)
 		}
 
 		// 审计日志
@@ -274,7 +276,7 @@ func (s *sSysConfig) GroupList(ctx context.Context) (*systemdto.ConfigGroupListM
 		Group(cols.Group).
 		Scan(&groups)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询配置分组失败")
+		return nil, errs.Wrap(ierrs.ErrSysConfigGroupsQueryFailed, err)
 	}
 
 	// 补充分组名称
@@ -294,7 +296,7 @@ func (s *sSysConfig) GroupList(ctx context.Context) (*systemdto.ConfigGroupListM
 // GetConfigByGroup 获取指定分组的配置（返回 Map）
 func (s *sSysConfig) GetConfigByGroup(ctx context.Context, in *systemdto.GetConfigInp) (*systemdto.GetConfigModel, error) {
 	if in.Group == "" {
-		return nil, gerror.New("配置分组不能为空")
+		return nil, errs.New(ierrs.ErrSysConfigGroupRequired)
 	}
 
 	// 只查询必要字段
@@ -309,7 +311,7 @@ func (s *sSysConfig) GetConfigByGroup(ctx context.Context, in *systemdto.GetConf
 		Scan(&models)
 
 	if err != nil {
-		return nil, gerror.Wrapf(err, "[Config] 查询配置分组 [%s] 失败", in.Group)
+		return nil, errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupQueryFailed, in.Group), err)
 	}
 
 	// 数据库中没有配置
@@ -338,7 +340,7 @@ func (s *sSysConfig) GetConfigByGroup(ctx context.Context, in *systemdto.GetConf
 // UpdateByGroup 按分组更新配置
 func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConfigInp) error {
 	if in.Group == "" {
-		return gerror.New("分组不能为空")
+		return errs.New(ierrs.ErrSysConfigGroupRequired)
 	}
 
 	var (
@@ -348,7 +350,7 @@ func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConf
 	)
 
 	if err := mod.Where(cols.Group, in.Group).Scan(&models); err != nil {
-		return gerror.Wrap(err, "查询配置失败")
+		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
 
 	// 优化：使用 map 提升查询效率
@@ -383,7 +385,7 @@ func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConf
 					cols.Status: consts.StatusEnabled,
 				}).Insert()
 				if err != nil {
-					return gerror.Wrapf(err, "创建配置 [%s] 失败", k)
+					return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemCreateFailed, k), err)
 				}
 				// 新创建的配置，直接使用输入值（类型默认为 string）
 				groupData[k] = types.Convert(gconv.String(v), consts.TypeString)
@@ -396,7 +398,7 @@ func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConf
 				Data(g.Map{cols.Value: gconv.String(v), cols.UpdatedAt: gtime.Now()}).
 				Update()
 			if err != nil {
-				return err
+				return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemUpdateFailed, k), err)
 			}
 
 			// 审计日志
@@ -416,7 +418,7 @@ func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConf
 	})
 
 	if err != nil {
-		return err
+		return errs.WrapIfNoCode(ierrs.ErrSysConfigGroupUpdateFailed, err)
 	}
 
 	// 发布配置变更事件（携带完整的分组数据，无需再次查询）
@@ -442,7 +444,7 @@ func (s *sSysConfig) SyncConfig(ctx context.Context, groups ...string) error {
 			Group(cols.Group).
 			Array()
 		if err != nil {
-			return gerror.Wrap(err, "查询配置分组失败")
+			return errs.Wrap(ierrs.ErrSysConfigGroupsQueryFailed, err)
 		}
 		groups = gconv.Strings(groupArray)
 	}

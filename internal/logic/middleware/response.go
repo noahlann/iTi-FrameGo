@@ -7,6 +7,8 @@ import (
 	"iTi-FrameGo/utility/cfg"
 	"iTi-FrameGo/utility/charset"
 	"iTi-FrameGo/utility/util"
+	"reflect"
+	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -123,20 +125,9 @@ func (s *sMiddleware) parseResponse(r *ghttp.Request) *model.Response {
 	// 判断是否使用了 NewCode/WrapCode（有明确的错误码）
 	// gcode.CodeNil.Code() == -1 表示使用的是 New/Wrap（无错误码）
 	if errCode.Code() == gcode.CodeNil.Code() {
-		// 无错误码模式：直接使用错误消息
-		result.Key = ""
-		result.Message = err.Error()
+		result.Key, result.Message = s.resolveNoCodeError(r, err)
 	} else {
-		// 有错误码模式：使用 i18n 翻译
-		i18nKey := errCode.Message()
-		if i18nKey == "" {
-			i18nKey = gconv.String(result.Code)
-		}
-		result.Key = i18nKey
-
-		// i18n 翻译消息
-		originalMsg := gerror.Cause(err).Error()
-		result.Message = s.translateMessage(r, i18nKey, originalMsg)
+		result.Key, result.Message = s.resolveCodeError(r, errCode, err)
 	}
 
 	// Debug 模式下额外返回错误堆栈
@@ -153,7 +144,7 @@ func (s *sMiddleware) parseResponse(r *ghttp.Request) *model.Response {
 }
 
 // translateMessage 翻译消息，未找到翻译时使用 fallback
-func (s *sMiddleware) translateMessage(r *ghttp.Request, key, fallback string) string {
+func (s *sMiddleware) translateMessage(r *ghttp.Request, key, fallback string, detail ...any) string {
 	if key == "" {
 		return fallback
 	}
@@ -161,7 +152,106 @@ func (s *sMiddleware) translateMessage(r *ghttp.Request, key, fallback string) s
 	if translated == key {
 		return fallback
 	}
+	if len(detail) > 0 && strings.Contains(translated, "%") {
+		if args := convertI18nArgs(detail[0]); len(args) > 0 {
+			translated = g.I18n().Tf(r.GetCtx(), key, args...)
+		}
+	}
 	return translated
+}
+
+func (s *sMiddleware) resolveNoCodeError(r *ghttp.Request, err error) (key, message string) {
+	rawMessage := gerror.Cause(err).Error()
+	if translated := g.I18n().T(r.GetCtx(), rawMessage); translated != rawMessage {
+		return rawMessage, translated
+	}
+	if isDatabaseError(rawMessage) {
+		key = "common.error.db"
+		return key, s.translateMessage(r, key, "数据库错误")
+	}
+	key = "common.error.internal"
+	return key, s.translateMessage(r, key, "系统错误，请稍后重试")
+}
+
+func (s *sMiddleware) resolveCodeError(r *ghttp.Request, errCode gcode.Code, err error) (key, message string) {
+	rawMessage := gerror.Cause(err).Error()
+	i18nKey := errCode.Message()
+
+	if i18nKey != "" {
+		if translated := g.I18n().T(r.GetCtx(), i18nKey); translated != i18nKey {
+			return i18nKey, s.translateMessage(r, i18nKey, translated, errCode.Detail())
+		}
+	}
+
+	if errCode.Code() == gcode.CodeValidationFailed.Code() {
+		if translatedCause := g.I18n().T(r.GetCtx(), rawMessage); translatedCause != rawMessage {
+			return rawMessage, translatedCause
+		}
+	}
+
+	codeKey := gconv.String(errCode.Code())
+	if translated := g.I18n().T(r.GetCtx(), codeKey); translated != codeKey {
+		return codeKey, translated
+	}
+
+	if errCode.Code() == gcode.CodeDbOperationError.Code() || isDatabaseError(rawMessage) {
+		key = "common.error.db"
+		return key, s.translateMessage(r, key, "数据库错误")
+	}
+	key = "common.error.internal"
+	return key, s.translateMessage(r, key, "系统错误，请稍后重试")
+}
+
+func isDatabaseError(message string) bool {
+	lowerMessage := strings.ToLower(message)
+	databaseMarkers := []string{
+		"sql",
+		"mysql",
+		"postgres",
+		"sqlite",
+		"database",
+		"sqlstate",
+		"duplicate entry",
+		"foreign key",
+		"constraint",
+		"deadlock",
+		"lock wait timeout",
+		"bad connection",
+	}
+	for _, marker := range databaseMarkers {
+		if strings.Contains(lowerMessage, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func convertI18nArgs(detail any) []any {
+	if detail == nil {
+		return nil
+	}
+	switch v := detail.(type) {
+	case []any:
+		return v
+	case []string:
+		args := make([]any, len(v))
+		for i := range v {
+			args[i] = v[i]
+		}
+		return args
+	}
+	rv := reflect.ValueOf(detail)
+	if !rv.IsValid() {
+		return nil
+	}
+	if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
+		args := make([]any, rv.Len())
+		for i := 0; i < rv.Len(); i++ {
+			args[i] = rv.Index(i).Interface()
+		}
+		return args
+	}
+	return []any{detail}
 }
 
 func (s *sMiddleware) logError(ctx g.Ctx, code int, err error) {

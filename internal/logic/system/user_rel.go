@@ -4,17 +4,49 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
+	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/eventdto"
 	"iTi-FrameGo/utility/db"
+	"iTi-FrameGo/utility/errs"
 
-	"github.com/gogf/gf/v2/container/glist"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 )
+
+func (s *sSysUser) resolveUserRelationIDs(ctx context.Context, roleIds, deptIds, postIds []string) ([]string, []string, []string) {
+	authCfg, err := config.GetAuth(ctx)
+	if err != nil {
+		return roleIds, deptIds, postIds
+	}
+	if roleIds == nil {
+		roleIds = authCfg.DefaultUserRoleIds
+	}
+	if deptIds == nil {
+		deptIds = authCfg.DefaultUserDepts
+	}
+	if postIds == nil {
+		postIds = authCfg.DefaultUserPosts
+	}
+	return roleIds, deptIds, postIds
+}
+
+func (s *sSysUser) applyUserRelations(ctx context.Context, tx gdb.TX, userId string, roleIds, deptIds, postIds []string) error {
+	if err := s.UpdateUserRoles(ctx, tx, userId, roleIds); err != nil {
+		return err
+	}
+	if err := s.UpdateUserDepts(ctx, tx, userId, deptIds); err != nil {
+		return err
+	}
+	if err := s.UpdateUserPosts(ctx, tx, userId, postIds); err != nil {
+		return err
+	}
+	return nil
+}
 
 // 更新用户角色关联
 func (s *sSysUser) UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error) {
@@ -22,7 +54,7 @@ func (s *sSysUser) UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string
 	if tmp, err := dao.SysUserRole.Ctx(ctx).TX(tx).
 		Where(dao.SysUserRole.Columns().UserId, userId).
 		Distinct().All(); err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 	} else {
 		oldArr = tmp.Array(dao.SysUserRole.Columns().RoleId).Strings()
 	}
@@ -32,19 +64,19 @@ func (s *sSysUser) UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string
 			Where(dao.SysUserRole.Columns().UserId, userId).
 			WhereIn(dao.SysUserRole.Columns().RoleId, deleted).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 	if len(added) > 0 {
-		addedEntities := glist.NewT[*do.SysUserRole]()
+		addedEntities := make([]*do.SysUserRole, 0, len(added))
 		for _, id := range added {
-			addedEntities.PushBack(&do.SysUserRole{
+			addedEntities = append(addedEntities, &do.SysUserRole{
 				UserId: userId,
 				RoleId: id,
 			})
 		}
 		if _, err = dao.SysUserRole.Ctx(ctx).TX(tx).Data(addedEntities).Insert(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 
@@ -96,7 +128,7 @@ func (s *sSysUser) UpdateUserDepts(ctx context.Context, tx gdb.TX, userId string
 	if tmp, err := dao.SysUserDept.Ctx(ctx).TX(tx).
 		Where(dao.SysUserDept.Columns().UserId, userId).
 		Distinct().All(); err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 	} else {
 		oldArr = tmp.Array(dao.SysUserDept.Columns().DeptId).Strings()
 	}
@@ -106,19 +138,19 @@ func (s *sSysUser) UpdateUserDepts(ctx context.Context, tx gdb.TX, userId string
 			Where(dao.SysUserDept.Columns().UserId, userId).
 			WhereIn(dao.SysUserDept.Columns().DeptId, deleted).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 	if len(added) > 0 {
-		addedEntities := glist.NewT[*do.SysUserDept]()
+		addedEntities := make([]*do.SysUserDept, 0, len(added))
 		for _, id := range added {
-			addedEntities.PushBack(&do.SysUserDept{
+			addedEntities = append(addedEntities, &do.SysUserDept{
 				UserId: userId,
 				DeptId: id,
 			})
 		}
 		if _, err = dao.SysUserDept.Ctx(ctx).TX(tx).Data(addedEntities).Insert(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 	return nil
@@ -130,7 +162,7 @@ func (s *sSysUser) UpdateUserPosts(ctx context.Context, tx gdb.TX, userId string
 	if tmp, err := dao.SysUserPost.Ctx(ctx).TX(tx).
 		Where(dao.SysUserPost.Columns().UserId, userId).
 		Distinct().All(); err != nil {
-		return err
+		return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 	} else {
 		oldArr = tmp.Array(dao.SysUserPost.Columns().PostId).Strings()
 	}
@@ -140,19 +172,19 @@ func (s *sSysUser) UpdateUserPosts(ctx context.Context, tx gdb.TX, userId string
 			Where(dao.SysUserPost.Columns().UserId, userId).
 			WhereIn(dao.SysUserPost.Columns().PostId, deleted).
 			Delete(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 	if len(added) > 0 {
-		addedEntities := glist.NewT[*do.SysUserPost]()
+		addedEntities := make([]*do.SysUserPost, 0, len(added))
 		for _, id := range added {
-			addedEntities.PushBack(&do.SysUserPost{
+			addedEntities = append(addedEntities, &do.SysUserPost{
 				UserId: userId,
 				PostId: id,
 			})
 		}
 		if _, err = dao.SysUserPost.Ctx(ctx).TX(tx).Data(addedEntities).Insert(); err != nil {
-			return err
+			return errs.Wrap(ierrs.GenericUpdateFailed("用户"), err)
 		}
 	}
 	return nil

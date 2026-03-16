@@ -1,0 +1,12 @@
+# System login-log error messages
+
+"sys.login_log.export.failed" = "Failed to export login logs"
+"sys.login_log.tags.query.failed" = "Failed to get login-log export fields"
+"sys.login_log.convert.failed" = "Failed to convert login-log export data"
+"sys.login_log.list.query.failed" = "Failed to query login-log list"
+"sys.login_log.sys_log.query.failed" = "Failed to query related request logs"
+"sys.login_log.delete.failed" = "Failed to delete login logs"
+"sys.login_log.write.failed" = "Failed to write login logs"
+"sys.login_log.export.file_name" = "Export-Login-Logs-%s"
+"sys.login_log.export.sheet_name" = "Filter total: %v rows, %v pages. Export page: %v, current page rows: %v"
+"sys.login_log.response.success" = "Success"

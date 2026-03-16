@@ -4,13 +4,14 @@ import (
 	"context"
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/tree"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 )
 
@@ -60,6 +61,9 @@ func (s *sSysArea) List(ctx context.Context, in *systemdto.AreaQueryInp) (list [
 
 	// 查询列表
 	err = mod.Limit(consts.DefaultLimit).Scan(&list)
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysAreaQueryFailed, err)
+	}
 
 	return
 }
@@ -69,10 +73,10 @@ func (s *sSysArea) Detail(ctx context.Context, id int64) (res *systemdto.AreaDet
 	var area *entity.SysArea
 	err = dao.SysArea.Ctx(ctx).WherePri(id).Scan(&area)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询地区失败")
+		return nil, errs.Wrap(ierrs.ErrSysAreaQueryFailed, err)
 	}
 	if area == nil {
-		return nil, gerror.New("地区不存在")
+		return nil, errs.New(ierrs.ErrSysAreaNotFound)
 	}
 
 	res = &systemdto.AreaDetailModel{
@@ -107,7 +111,7 @@ func (s *sSysArea) GetAreaTree(ctx context.Context, pid *int64) ([]*systemdto.Ar
 	var areas []*entity.SysArea
 	err := mod.Order(dao.SysArea.Columns().Sort + " ASC").Scan(&areas)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询地区失败")
+		return nil, errs.Wrap(ierrs.ErrSysAreaQueryFailed, err)
 	}
 
 	// 构建树节点
@@ -149,6 +153,9 @@ func (s *sSysArea) GetAreaByPid(ctx context.Context, pid int64) (list []*entity.
 		Where(dao.SysArea.Columns().Status, consts.StatusEnabled).
 		Order(dao.SysArea.Columns().Sort + " ASC").
 		Scan(&list)
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysAreaQueryFailed, err)
+	}
 
 	return
 }
@@ -162,7 +169,7 @@ func (s *sSysArea) GetAreaCascader(ctx context.Context) ([]*systemdto.AreaCascad
 		Order(dao.SysArea.Columns().Sort + " ASC").
 		Scan(&areas)
 	if err != nil {
-		return nil, gerror.Wrap(err, "查询地区失败")
+		return nil, errs.Wrap(ierrs.ErrSysAreaQueryFailed, err)
 	}
 
 	// 构建级联数据
@@ -225,4 +232,3 @@ func (s *sSysArea) convertToAreaTreeNode(node *tree.Node) *systemdto.AreaTreeNod
 
 	return areaNode
 }
-

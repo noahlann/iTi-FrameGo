@@ -48,7 +48,7 @@ type ResourceCreateInp struct {
 
 // 更新资源输入参数
 type ResourceUpdateInp struct {
-	Id       string  `json:"id" v:"required" dc:"资源ID"`
+	Id       string  `json:"id" p:"id" v:"required" dc:"资源ID"`
 	Code     *string `json:"code" v:"length:1,100" dc:"权限码"`
 	Module   *string `json:"module" v:"length:1,50" dc:"模块名称"`
 	Resource *string `json:"resource" v:"length:1,50" dc:"资源名称"`
@@ -65,11 +65,6 @@ type ResourceUpdateInp struct {
 type ResourceStatusInp struct {
 	basedto.IdInp
 	basedto.StatusInp
-}
-
-// 同步资源输入参数
-type ResourceSyncInp struct {
-	Source string `json:"source" dc:"来源标识"`
 }
 
 // 资源分组模型
