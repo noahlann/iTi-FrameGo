@@ -20,3 +20,4 @@ bin
 *.exe*
 logs/
 storage/
+.gocache/

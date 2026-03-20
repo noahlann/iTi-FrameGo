@@ -36,7 +36,7 @@ type PageRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/dept/{id}" method:"get" tags:"Sys-Dept" perm:"system.dept.info" summary:"查询部门详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"部门ID"`
+	Id     string `json:"id" p:"id" dc:"部门ID"`
 }
 
 type DetailRes struct {
@@ -74,6 +74,15 @@ type DeleteReq struct {
 }
 
 type DeleteRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+type DeleteByIdReq struct {
+	g.Meta `path:"/dept/{id}" method:"delete" tags:"Sys-Dept" perm:"system.dept.delete" summary:"删除单个部门"`
+	Id     string `json:"id" p:"id" dc:"部门ID"`
+}
+
+type DeleteByIdRes struct {
 	g.Meta `mime:"application/json"`
 }
 

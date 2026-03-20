@@ -16,7 +16,7 @@ type PostQueryInp struct {
 
 // 岗位列表模型
 type PostListModel struct {
-	List []*entity.SysPost `json:"list"`
+	List []*entity.SysPost `json:"list" dc:"列表"`
 }
 
 // 岗位详情模型
@@ -35,7 +35,7 @@ type PostCreateInp struct {
 
 // 更新岗位输入参数
 type PostUpdateInp struct {
-	Id   string  `json:"id" p:"id" v:"required" dc:"岗位ID"`
+	Id   string  `json:"id" p:"id" dc:"岗位ID"`
 	Name *string `json:"name" v:"length:1,50" dc:"岗位名称"`
 	Sort *int    `json:"sort" dc:"排序"`
 	basedto.StatusInp

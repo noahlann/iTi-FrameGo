@@ -49,6 +49,9 @@ func (s *sSysUser) CheckDuplicated(ctx context.Context, user *systemdto.UserChec
 		cols     = dao.SysUser.Columns()
 		userType = user.Type
 	)
+	if gutil.IsEmpty(userType) {
+		userType = consts.DefaultUserType
+	}
 	if !gutil.IsEmpty(user.Id) {
 		if gutil.IsEmpty(user.Type) {
 			var tmpUser *entity.SysUser
@@ -113,6 +116,9 @@ func (s *sSysUser) Create(ctx context.Context, in *systemdto.UserCreateInp) (err
 	user := in.SysUser
 	if user.Id == "" {
 		user.Id = guid.S()
+	}
+	if user.Type == "" {
+		user.Type = consts.DefaultUserType
 	}
 
 	// 检查重复性
@@ -246,11 +252,12 @@ func (s *sSysUser) ListOrPage(ctx context.Context, in *systemdto.SysUserQueryInp
 		}
 	}
 	// status|time-range|gender
-	mods = mods.Where(cols.Status, *in.Status).
+	mods = mods.Where(cols.Status, gconv.Int(in.Status)).
 		Where(cols.Gender, in.Gender)
 	if len(in.CreatedAt) > 1 {
 		mods = mods.WhereBetween(cols.CreatedAt, in.CreatedAt[0], in.CreatedAt[1])
 	}
+	mods = mods.OmitNilWhere()
 	// 是否分页
 	var list []*entity.SysUser
 	if in.Pagination() {
@@ -584,6 +591,40 @@ func (s *sSysUser) GetFullUser(ctx context.Context, userOrId any, options ...mod
 	ret.RoleCodes = roleCodes
 	ret.DeptIds = deptIds
 	ret.PostIds = postIds
+
+	if len(roleIds) > 0 {
+		var roleMenus []*entity.SysRoleMenu
+		if err = dao.SysRoleMenu.Ctx(ctx).
+			WhereIn(dao.SysRoleMenu.Columns().RoleId, roleIds).
+			Scan(&roleMenus); err != nil {
+			err = errs.Wrap(ierrs.GenericQueryFailed("用户菜单"), err)
+			return
+		}
+
+		menuIds := make([]string, 0, len(roleMenus))
+		menuIdSet := make(map[string]struct{})
+		for _, roleMenu := range roleMenus {
+			if roleMenu == nil || roleMenu.MenuId == "" {
+				continue
+			}
+			if _, ok := menuIdSet[roleMenu.MenuId]; ok {
+				continue
+			}
+			menuIdSet[roleMenu.MenuId] = struct{}{}
+			menuIds = append(menuIds, roleMenu.MenuId)
+		}
+
+		if len(menuIds) > 0 {
+			if err = dao.SysMenu.Ctx(ctx).
+				WhereIn(dao.SysMenu.Columns().Id, menuIds).
+				Where(dao.SysMenu.Columns().Status, consts.StatusEnabled).
+				Order(dao.SysMenu.Columns().Sort + " ASC," + dao.SysMenu.Columns().CreatedAt + " DESC").
+				Scan(&ret.Menus); err != nil {
+				err = errs.Wrap(ierrs.GenericQueryFailed("用户菜单"), err)
+				return
+			}
+		}
+	}
 
 	// 可选加载用户属性
 	if opt.WithAttributes {

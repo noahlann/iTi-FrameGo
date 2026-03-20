@@ -22,7 +22,7 @@ type ObjectUploadRes struct {
 
 type ObjectOverwriteReq struct {
 	g.Meta   `path:"/nos/objects/{objectId}/content" tags:"Nos" method:"post" mime:"multipart/form-data" summary:"覆盖对象内容"`
-	ObjectId string            `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId string            `json:"objectId" p:"objectId" in:"path"`
 	Content  *ghttp.UploadFile `json:"content" type:"file" dc:"内容"`
 }
 
@@ -43,8 +43,8 @@ type MultipartInitiateRes struct {
 
 type MultipartUploadPartReq struct {
 	g.Meta     `path:"/nos/uploads/multipart/{uploadId}/parts/{partNumber}" tags:"Nos" method:"put" mime:"multipart/form-data" summary:"上传分片"`
-	UploadId   string            `json:"uploadId" p:"uploadId" in:"path" v:"required#nos.validation.upload_id.required"`
-	PartNumber int               `json:"partNumber" p:"partNumber" in:"path" v:"required|min:1#nos.validation.part_number.required|nos.validation.part_number.min"`
+	UploadId   string            `json:"uploadId" p:"uploadId" in:"path"`
+	PartNumber int               `json:"partNumber" p:"partNumber" in:"path" v:"|min:1#nos.validation.part_number.required|nos.validation.part_number.min"`
 	Size       int64             `json:"size" dc:"分片大小，不传则按上传内容大小"`
 	Content    *ghttp.UploadFile `json:"content" type:"file" dc:"分片内容"`
 }
@@ -56,7 +56,7 @@ type MultipartUploadPartRes struct {
 
 type MultipartProgressReq struct {
 	g.Meta   `path:"/nos/uploads/multipart/{uploadId}/progress" tags:"Nos" method:"get" summary:"分片上传进度"`
-	UploadId string `json:"uploadId" p:"uploadId" in:"path" v:"required#nos.validation.upload_id.required"`
+	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
 }
 
 type MultipartProgressRes struct {
@@ -67,7 +67,7 @@ type MultipartProgressRes struct {
 
 type MultipartCompleteReq struct {
 	g.Meta   `path:"/nos/uploads/multipart/{uploadId}/complete" tags:"Nos" method:"post" summary:"完成分片上传"`
-	UploadId string `json:"uploadId" p:"uploadId" in:"path" v:"required#nos.validation.upload_id.required"`
+	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
 }
 
 type MultipartCompleteRes struct {
@@ -77,7 +77,7 @@ type MultipartCompleteRes struct {
 
 type MultipartAbortReq struct {
 	g.Meta   `path:"/nos/uploads/multipart/{uploadId}" tags:"Nos" method:"delete" summary:"取消分片上传"`
-	UploadId string `json:"uploadId" p:"uploadId" in:"path" v:"required#nos.validation.upload_id.required"`
+	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
 }
 
 type MultipartAbortRes struct {
@@ -86,7 +86,7 @@ type MultipartAbortRes struct {
 
 type ObjectPreviewReq struct {
 	g.Meta    `path:"/nos/objects/{objectId}/preview" tags:"Nos" method:"get" summary:"对象预览"`
-	ObjectId  string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId  string `json:"objectId" p:"objectId" in:"path"`
 	VersionNo int    `json:"versionNo" dc:"指定历史版本号，不传则当前版本"`
 }
 
@@ -96,7 +96,7 @@ type ObjectPreviewRes struct {
 
 type ObjectDownloadReq struct {
 	g.Meta    `path:"/nos/objects/{objectId}/download" tags:"Nos" method:"get" summary:"对象下载"`
-	ObjectId  string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId  string `json:"objectId" p:"objectId" in:"path"`
 	VersionNo int    `json:"versionNo" dc:"指定历史版本号，不传则当前版本"`
 	Filename  string `json:"filename" dc:"下载文件名（可选，不传则使用对象文件名）"`
 }
@@ -107,7 +107,7 @@ type ObjectDownloadRes struct {
 
 type ObjectThumbnailReq struct {
 	g.Meta    `path:"/nos/objects/{objectId}/thumbnail" tags:"Nos" method:"get" summary:"对象缩略图"`
-	ObjectId  string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId  string `json:"objectId" p:"objectId" in:"path"`
 	VersionNo int    `json:"versionNo" dc:"指定历史版本号，不传则当前版本"`
 	Width     int    `json:"w" d:"200" v:"between:1,2000#nos.validation.thumbnail.width.between" dc:"缩略图宽度"`
 	Height    int    `json:"h" d:"200" v:"between:1,2000#nos.validation.thumbnail.height.between" dc:"缩略图高度"`
@@ -120,7 +120,7 @@ type ObjectThumbnailRes struct {
 
 type ObjectURLReq struct {
 	g.Meta        `path:"/nos/objects/{objectId}/url" tags:"Nos" method:"get" summary:"获取对象访问URL"`
-	ObjectId      string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId      string `json:"objectId" p:"objectId" in:"path"`
 	VersionNo     int    `json:"versionNo" dc:"指定历史版本号，不传则当前版本"`
 	AccessType    string `json:"accessType" d:"public" dc:"public/private"`
 	ExpireSeconds int64  `json:"expireSeconds" d:"3600" dc:"过期秒数"`
@@ -133,7 +133,7 @@ type ObjectURLRes struct {
 
 type ShareAccessReq struct {
 	g.Meta    `path:"/nos/shares/{shareCode}/access" tags:"Nos" method:"post" summary:"访问分享"`
-	ShareCode string `json:"shareCode" p:"shareCode" in:"path" v:"required"`
+	ShareCode string `json:"shareCode" p:"shareCode" in:"path"`
 	Password  string `json:"password" dc:"提取码"`
 }
 

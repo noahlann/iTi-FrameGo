@@ -237,6 +237,8 @@ type (
 		GetMenuTree(ctx context.Context, pid string) ([]*systemdto.MenuTreeNode, error)
 		// GetUserMenuTree 获取用户菜单树
 		GetUserMenuTree(ctx context.Context, userId string) ([]*systemdto.MenuTreeNode, error)
+		// CheckDuplicated 检查菜单名称或路径是否重复
+		CheckDuplicated(ctx context.Context, in *systemdto.MenuCheckDuplicatedInp) (bool, error)
 		// Status 更新菜单状态
 		Status(ctx context.Context, in *systemdto.MenuStatusInp) error
 	}

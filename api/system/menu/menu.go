@@ -36,7 +36,7 @@ type PageRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/menu/{id}" method:"get" tags:"Sys-Menu" perm:"system.menu.info" summary:"查询菜单详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"菜单ID"`
+	Id     string `json:"id" p:"id" dc:"菜单ID"`
 }
 
 type DetailRes struct {
@@ -77,6 +77,15 @@ type DeleteRes struct {
 	g.Meta `mime:"application/json"`
 }
 
+type DeleteByIdReq struct {
+	g.Meta `path:"/menu/{id}" method:"delete" tags:"Sys-Menu" perm:"system.menu.delete" summary:"删除单个菜单"`
+	Id     string `json:"id" p:"id" dc:"菜单ID"`
+}
+
+type DeleteByIdRes struct {
+	g.Meta `mime:"application/json"`
+}
+
 // ========== 菜单树 ==========
 
 type TreeReq struct {
@@ -110,4 +119,14 @@ type StatusReq struct {
 
 type StatusRes struct {
 	g.Meta `mime:"application/json"`
+}
+
+type CheckReq struct {
+	g.Meta `path:"/menu/check" method:"get" tags:"Sys-Menu" summary:"检查菜单名称或路径是否重复"`
+	systemdto.MenuCheckDuplicatedInp
+}
+
+type CheckRes struct {
+	g.Meta `mime:"application/json"`
+	Exists bool `json:"exists" dc:"是否已存在"`
 }

@@ -70,6 +70,15 @@ func (c *ControllerDept) Delete(ctx context.Context, req *dept.DeleteReq) (res *
 	return
 }
 
+func (c *ControllerDept) DeleteById(ctx context.Context, req *dept.DeleteByIdReq) (res *dept.DeleteByIdRes, err error) {
+	err = service.SysDept().Delete(ctx, []string{req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &dept.DeleteByIdRes{}
+	return
+}
+
 func (c *ControllerDept) Tree(ctx context.Context, req *dept.TreeReq) (res *dept.TreeRes, err error) {
 	treeNodes, err := service.SysDept().GetDeptTree(ctx, req.Pid)
 	if err != nil {

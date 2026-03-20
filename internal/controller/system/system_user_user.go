@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"iTi-FrameGo/api/system/user"
+	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/service"
 )
 
@@ -62,6 +63,15 @@ func (c *ControllerUser) Delete(ctx context.Context, req *user.DeleteReq) (res *
 		return nil, err
 	}
 	res = &user.DeleteRes{}
+	return
+}
+
+func (c *ControllerUser) DeleteById(ctx context.Context, req *user.DeleteByIdReq) (res *user.DeleteByIdRes, err error) {
+	err = service.SysUser().Delete(ctx, &basedto.IdsInp{Ids: []any{req.Id}})
+	if err != nil {
+		return nil, err
+	}
+	res = &user.DeleteByIdRes{}
 	return
 }
 

@@ -26,7 +26,7 @@ type AuditLogQueryInp struct {
 
 // 审计日志列表模型
 type AuditLogListModel struct {
-	List []*entity.SysAuditLog
+	List []*entity.SysAuditLog `json:"list" dc:"列表"`
 }
 
 // 审计日志详情模型

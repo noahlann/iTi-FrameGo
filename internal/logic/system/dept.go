@@ -305,6 +305,35 @@ func (s *sSysDept) GetDeptTree(ctx context.Context, pid string) ([]*systemdto.De
 		return nil, errs.Wrap(ierrs.ErrSysDeptQueryFailed, err)
 	}
 
+	leaderNameMap := make(map[string]string)
+	leaderIdSet := make(map[string]struct{})
+	leaderIds := make([]string, 0)
+	for _, dept := range depts {
+		if dept == nil || dept.LeaderId == "" {
+			continue
+		}
+		if _, ok := leaderIdSet[dept.LeaderId]; ok {
+			continue
+		}
+		leaderIdSet[dept.LeaderId] = struct{}{}
+		leaderIds = append(leaderIds, dept.LeaderId)
+	}
+	if len(leaderIds) > 0 {
+		var leaders []*entity.SysUser
+		if err = dao.SysUser.Ctx(ctx).
+			Fields(dao.SysUser.Columns().Id, dao.SysUser.Columns().Realname).
+			WhereIn(dao.SysUser.Columns().Id, leaderIds).
+			Scan(&leaders); err != nil {
+			return nil, errs.Wrap(ierrs.ErrSysDeptQueryFailed, err)
+		}
+		for _, leader := range leaders {
+			if leader == nil {
+				continue
+			}
+			leaderNameMap[leader.Id] = leader.Realname
+		}
+	}
+
 	// 构建树节点
 	nodes := make([]*tree.Node, 0, len(depts))
 	for _, dept := range depts {
@@ -313,10 +342,11 @@ func (s *sSysDept) GetDeptTree(ctx context.Context, pid string) ([]*systemdto.De
 			ParentId: tree.NormalizePid(dept.Pid),
 			Name:     dept.Name,
 			Data: &systemdto.DeptTreeNode{
-				Node:     &tree.Node{},
-				Sort:     dept.Sort,
-				Status:   dept.Status,
-				LeaderId: dept.LeaderId,
+				Node:       &tree.Node{},
+				Sort:       dept.Sort,
+				Status:     dept.Status,
+				LeaderId:   dept.LeaderId,
+				LeaderName: leaderNameMap[dept.LeaderId],
 			},
 		}
 		nodes = append(nodes, node)

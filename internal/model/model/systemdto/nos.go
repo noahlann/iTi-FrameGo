@@ -3,12 +3,12 @@ package systemdto
 import "github.com/gogf/gf/v2/os/gtime"
 
 type NosObjectRenameInp struct {
-	ObjectId string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId string `json:"objectId" p:"objectId" in:"path"`
 	Name     string `json:"name" v:"required#nos.validation.object_name.required"`
 }
 
 type NosObjectDeleteInp struct {
-	ObjectId string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId string `json:"objectId" p:"objectId" in:"path"`
 }
 
 type NosObjectVirtualPathInp struct {
@@ -17,12 +17,12 @@ type NosObjectVirtualPathInp struct {
 }
 
 type NosObjectTagsInp struct {
-	ObjectId string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId string `json:"objectId" p:"objectId" in:"path"`
 	Tags     string `json:"tags" dc:"标签JSON字符串"`
 }
 
 type NosRevisionQueryInp struct {
-	ObjectId string `json:"objectId" p:"objectId" in:"path" v:"required#nos.validation.object_id.required"`
+	ObjectId string `json:"objectId" p:"objectId" in:"path"`
 }
 
 type NosRevisionItem struct {
@@ -50,7 +50,7 @@ type NosRevisionListModel struct {
 
 type NosRevisionRestoreInp struct {
 	ObjectId  string `json:"objectId" p:"objectId" in:"path"`
-	VersionNo int    `json:"versionNo" p:"versionNo" in:"path" v:"required|min:1#nos.validation.version_no.required|nos.validation.version_no.min"`
+	VersionNo int    `json:"versionNo" p:"versionNo" in:"path" v:"|min:1#nos.validation.version_no.required|nos.validation.version_no.min"`
 }
 
 type NosShareCreateInp struct {
@@ -75,7 +75,7 @@ type NosShareModel struct {
 }
 
 type NosShareRevokeInp struct {
-	ShareId string `json:"shareId" p:"shareId" in:"path" v:"required#nos.validation.share_id.required"`
+	ShareId string `json:"shareId" p:"shareId" in:"path"`
 }
 
 type NosMigrationTaskCreateItem struct {
@@ -90,11 +90,11 @@ type NosMigrationTaskCreateInp struct {
 }
 
 type NosMigrationTaskDetailInp struct {
-	TaskId string `json:"taskId" p:"taskId" in:"path" v:"required#nos.validation.task_id.required"`
+	TaskId string `json:"taskId" p:"taskId" in:"path"`
 }
 
 type NosMigrationTaskActionInp struct {
-	TaskId string `json:"taskId" p:"taskId" in:"path" v:"required#nos.validation.task_id.required"`
+	TaskId string `json:"taskId" p:"taskId" in:"path"`
 }
 
 type NosMigrationTaskModel struct {

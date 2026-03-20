@@ -33,7 +33,7 @@ type PageRes struct {
 // 查询审计日志详情
 type DetailReq struct {
 	g.Meta `path:"/audit/{id}" method:"get" tags:"Sys-Audit" perm:"system.audit.info" summary:"查询审计日志详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"审计日志ID"`
+	Id     string `json:"id" p:"id" dc:"审计日志ID"`
 }
 
 type DetailRes struct {

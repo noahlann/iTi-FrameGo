@@ -70,6 +70,15 @@ func (c *ControllerDict) TypeDelete(ctx context.Context, req *dict.TypeDeleteReq
 	return
 }
 
+func (c *ControllerDict) TypeDeleteById(ctx context.Context, req *dict.TypeDeleteByIdReq) (res *dict.TypeDeleteByIdRes, err error) {
+	err = service.SysDict().TypeDelete(ctx, []string{req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &dict.TypeDeleteByIdRes{}
+	return
+}
+
 func (c *ControllerDict) TypeStatus(ctx context.Context, req *dict.TypeStatusReq) (res *dict.TypeStatusRes, err error) {
 	err = service.SysDict().TypeStatus(ctx, &req.DictTypeStatusInp)
 	if err != nil {
@@ -136,6 +145,15 @@ func (c *ControllerDict) DataDelete(ctx context.Context, req *dict.DataDeleteReq
 		return nil, err
 	}
 	res = &dict.DataDeleteRes{}
+	return
+}
+
+func (c *ControllerDict) DataDeleteById(ctx context.Context, req *dict.DataDeleteByIdReq) (res *dict.DataDeleteByIdRes, err error) {
+	err = service.SysDict().DataDelete(ctx, []string{req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &dict.DataDeleteByIdRes{}
 	return
 }
 

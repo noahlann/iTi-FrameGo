@@ -38,6 +38,7 @@ type IApiCommon interface {
 
 type IApiUser interface {
 	Current(ctx context.Context, req *user.CurrentReq) (res *user.CurrentRes, err error)
+	Codes(ctx context.Context, req *user.CodesReq) (res *user.CodesRes, err error)
 	ResetPassword(ctx context.Context, req *user.ResetPasswordReq) (res *user.ResetPasswordRes, err error)
 	BindPhone(ctx context.Context, req *user.BindPhoneReq) (res *user.BindPhoneRes, err error)
 	BindEmail(ctx context.Context, req *user.BindEmailReq) (res *user.BindEmailRes, err error)

@@ -36,7 +36,7 @@ type PageRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/role/{id}" method:"get" tags:"Sys-Role" perm:"system.role.info" summary:"查询角色详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"角色ID"`
+	Id     string `json:"id" p:"id" dc:"角色ID"`
 }
 
 type DetailRes struct {
@@ -74,6 +74,15 @@ type DeleteReq struct {
 }
 
 type DeleteRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+type DeleteByIdReq struct {
+	g.Meta `path:"/role/{id}" method:"delete" tags:"Sys-Role" perm:"system.role.delete" summary:"删除单个角色"`
+	Id     string `json:"id" p:"id" dc:"角色ID"`
+}
+
+type DeleteByIdRes struct {
 	g.Meta `mime:"application/json"`
 }
 

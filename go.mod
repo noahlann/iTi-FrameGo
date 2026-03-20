@@ -22,7 +22,7 @@ require (
 	github.com/kayon/iploc v0.0.0-20200312105652-bda3e968a794
 	github.com/minio/minio-go/v7 v7.0.97
 	github.com/mojocn/base64Captcha v1.3.8
-	github.com/qiniu/go-sdk/v7 v7.25.5
+	github.com/qiniu/go-sdk/v7 v7.26.5
 	github.com/r3labs/diff/v3 v3.0.2
 	github.com/redis/go-redis/v9 v9.12.1
 	github.com/robfig/cron/v3 v3.0.1

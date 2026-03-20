@@ -72,6 +72,15 @@ func (c *ControllerRole) Delete(ctx context.Context, req *role.DeleteReq) (res *
 	return
 }
 
+func (c *ControllerRole) DeleteById(ctx context.Context, req *role.DeleteByIdReq) (res *role.DeleteByIdRes, err error) {
+	err = service.SysRole().Delete(ctx, []string{req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &role.DeleteByIdRes{}
+	return
+}
+
 func (c *ControllerRole) Tree(ctx context.Context, req *role.TreeReq) (res *role.TreeRes, err error) {
 	treeNodes, err := service.SysRole().GetRoleTreeByParentId(ctx, req.ParentId)
 	if err != nil {

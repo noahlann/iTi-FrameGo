@@ -1,27 +1,25 @@
 {
   "permissions": {
+    "defaultMode": "bypassPermissions",
     "allow": [
-      "Bash(grep -n \"gerror\\\\.New\" *.go)",
-      "Bash(go build -o /dev/null ./internal/library/storager)",
-      "Bash(xargs grep:*)",
-      "Bash(sort -k2)",
-      "Bash(grep:*)",
-      "Bash(cd:*)",
-      "Bash(go build:*)",
-      "Bash(go:*)",
-      "Bash(find /root/.claude/skills/goframe-v2/ -name *.md -type f)",
-      "Bash(find /root/.claude/skills/goframe-v2/ -type f -name *.go)",
-      "Bash(head -100 /root/Projects/iTi-FrameGo/internal/service/*.go)",
-      "Bash(ls -la /root/Projects/iTi-FrameGo/internal/consts/*.go)",
-      "Bash(head -50 /root/Projects/iTi-FrameGo/manifest/config/*.yaml)",
-      "Bash(find /root/.cc-switch/skills/goframe-v2 -type f \\\\\\(-name *transaction* -o -name *orm* -o -name *update* \\\\\\))",
+      "Bash",
+      "LS",
+      "Read",
+      "Agent",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
       "WebSearch",
-      "WebFetch(domain:goframe.org)",
-      "Bash(find /root/Projects/iTi-FrameGo/internal/crons -name *scheduler* -o -name *clean*)",
-      "Bash(find /root/Projects/iTi-FrameGo -path *dao* -name *scheduler* -o -path *model* -name *scheduler*)",
-      "Bash(find /root/Projects/iTi-FrameGo -name *scheduler* -type f)",
+      "TodoWrite",
+      "NotebookRead",
+      "NotebookEdit",
       "mcp__ide__getDiagnostics",
-      "WebFetch(domain:github.com)"
+      "mcp__mgr-mysql-local__get_connection_status",
+      "mcp__mgr-mysql-local__execute_query",
+      "mcp__mgr-mysql-local__connect_database"
     ]
   }
 }

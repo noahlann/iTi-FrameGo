@@ -60,7 +60,7 @@ type AttributeDeleteRes struct {
 
 type AttributeGetByUserReq struct {
 	g.Meta `path:"/user/attribute/user/{userId}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性"`
-	UserId string `json:"userId" p:"userId" dc:"用户ID" v:"required"`
+	UserId string `json:"userId" p:"userId" dc:"用户ID"`
 }
 
 type AttributeGetByUserRes struct {
@@ -70,8 +70,8 @@ type AttributeGetByUserRes struct {
 
 type AttributeGetByGroupReq struct {
 	g.Meta    `path:"/user/attribute/user/{userId}/group/{attrGroup}" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户指定分组的属性"`
-	UserId    string `json:"userId" dc:"用户ID" v:"required"`
-	AttrGroup string `json:"attrGroup" p:"attrGroup" dc:"属性分组" v:"required"`
+	UserId    string `json:"userId" p:"userId" dc:"用户ID"`
+	AttrGroup string `json:"attrGroup" p:"attrGroup" dc:"属性分组"`
 }
 
 type AttributeGetByGroupRes struct {
@@ -81,7 +81,7 @@ type AttributeGetByGroupRes struct {
 
 type AttributeGetGroupsReq struct {
 	g.Meta `path:"/user/attribute/user/{userId}/groups" tags:"Sys-User-Attribute" method:"get" perm:"system.user.attribute.list" summary:"获取用户的所有属性分组"`
-	UserId string `json:"userId" p:"userId" dc:"用户ID" v:"required"`
+	UserId string `json:"userId" p:"userId" dc:"用户ID"`
 }
 
 type AttributeGetGroupsRes struct {

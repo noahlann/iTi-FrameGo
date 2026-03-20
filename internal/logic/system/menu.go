@@ -291,37 +291,7 @@ func (s *sSysMenu) GetMenuTree(ctx context.Context, pid string) ([]*systemdto.Me
 		return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
 	}
 
-	// 构建树节点
-	nodes := make([]*tree.Node, 0, len(menus))
-	for _, menu := range menus {
-		node := &tree.Node{
-			Id:       menu.Id,
-			ParentId: tree.NormalizePid(menu.Pid),
-			Name:     menu.Name,
-			Data: &systemdto.MenuTreeNode{
-				Node:      &tree.Node{},
-				Type:      menu.Type,
-				Path:      menu.Path,
-				Component: menu.Component,
-				AuthCode:  menu.AuthCode,
-				Sort:      menu.Sort,
-				Status:    menu.Status,
-				Metadata:  menu.Metadata,
-			},
-		}
-		nodes = append(nodes, node)
-	}
-
-	// 构建树形结构
-	treeNodes := tree.Build(nodes)
-
-	// 转换为菜单树节点
-	result := make([]*systemdto.MenuTreeNode, 0, len(treeNodes))
-	for _, node := range treeNodes {
-		result = append(result, s.convertToMenuTreeNode(node))
-	}
-
-	return result, nil
+	return s.buildMenuTree(menus), nil
 }
 
 // GetUserMenuTree 获取用户菜单树
@@ -378,83 +348,86 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 		menuIds = append(menuIds, menuId)
 	}
 
-	// 查询菜单信息
+	// 查询菜单信息（排除按钮类型）
 	var menus []*entity.SysMenu
 	err = dao.SysMenu.Ctx(ctx).
 		WhereIn(dao.SysMenu.Columns().Id, menuIds).
 		Where(dao.SysMenu.Columns().Status, consts.StatusEnabled).
-		Where(dao.SysMenu.Columns().Type, "menu"). // 只返回菜单类型，不返回按钮
+		WhereNot(dao.SysMenu.Columns().Type, "button").
 		Order(dao.SysMenu.Columns().Sort + " ASC").
 		Scan(&menus)
 	if err != nil {
 		return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
 	}
 
-	// 构建树节点
-	nodes := make([]*tree.Node, 0, len(menus))
-	for _, menu := range menus {
-		node := &tree.Node{
-			Id:       menu.Id,
-			ParentId: tree.NormalizePid(menu.Pid),
-			Name:     menu.Name,
-			Data: &systemdto.MenuTreeNode{
-				Node:      &tree.Node{},
-				Type:      menu.Type,
-				Path:      menu.Path,
-				Component: menu.Component,
-				AuthCode:  menu.AuthCode,
-				Sort:      menu.Sort,
-				Status:    menu.Status,
-				Metadata:  menu.Metadata,
-			},
-		}
-		nodes = append(nodes, node)
+	// 补全祖先节点（catalog 类型的父节点可能不在角色菜单里）
+	menus, err = s.fillAncestors(ctx, menus)
+	if err != nil {
+		return nil, err
 	}
 
-	// 构建树形结构
-	treeNodes := tree.Build(nodes)
-
-	// 转换为菜单树节点
-	result := make([]*systemdto.MenuTreeNode, 0, len(treeNodes))
-	for _, node := range treeNodes {
-		result = append(result, s.convertToMenuTreeNode(node))
-	}
-
-	return result, nil
+	return s.buildMenuTree(menus), nil
 }
 
-// convertToMenuTreeNode 转换为菜单树节点
-func (s *sSysMenu) convertToMenuTreeNode(node *tree.Node) *systemdto.MenuTreeNode {
-	menuNode := &systemdto.MenuTreeNode{
-		Node:   node,
-		Type:   "menu",
-		Sort:   0,
-		Status: consts.StatusEnabled,
+// CheckDuplicated 检查菜单名称或路径是否重复
+func (s *sSysMenu) CheckDuplicated(ctx context.Context, in *systemdto.MenuCheckDuplicatedInp) (bool, error) {
+	cols := dao.SysMenu.Columns()
+
+	checkExists := func(field string, value string) (bool, error) {
+		if value == "" {
+			return false, nil
+		}
+		mod := dao.SysMenu.Ctx(ctx).Where(field, value)
+		if in.Id != "" {
+			mod = mod.WhereNot(cols.Id, in.Id)
+		}
+		return mod.Exist()
 	}
 
-	if node.Data != nil {
-		if data, ok := node.Data.(*systemdto.MenuTreeNode); ok {
-			menuNode.Type = data.Type
-			menuNode.Path = data.Path
-			menuNode.Component = data.Component
-			menuNode.AuthCode = data.AuthCode
-			menuNode.Sort = data.Sort
-			menuNode.Status = data.Status
-			menuNode.Metadata = data.Metadata
+	if exists, err := checkExists(cols.Name, in.Name); err != nil {
+		return false, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
+	} else if exists {
+		return true, nil
+	}
+	if exists, err := checkExists(cols.Path, in.Path); err != nil {
+		return false, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
+	} else if exists {
+		return true, nil
+	}
+	return false, nil
+}
+
+// buildMenuTree 将 entity.SysMenu 列表构建为 MenuTreeNode 树
+func (s *sSysMenu) buildMenuTree(menus []*entity.SysMenu) []*systemdto.MenuTreeNode {
+	// 先转换为 map
+	nodeMap := make(map[string]*systemdto.MenuTreeNode, len(menus))
+	for _, menu := range menus {
+		nodeMap[menu.Id] = &systemdto.MenuTreeNode{
+			Id:        menu.Id,
+			ParentId:  tree.NormalizePid(menu.Pid),
+			Name:      menu.Name,
+			Type:      menu.Type,
+			Path:      menu.Path,
+			Component: menu.Component,
+			AuthCode:  menu.AuthCode,
+			Sort:      menu.Sort,
+			Status:    menu.Status,
+			Metadata:  menu.Metadata,
+			Children:  []*systemdto.MenuTreeNode{},
 		}
 	}
 
-	// 递归转换子节点
-	if len(node.Children) > 0 {
-		children := make([]*tree.Node, 0, len(node.Children))
-		for _, child := range node.Children {
-			childNode := s.convertToMenuTreeNode(child)
-			children = append(children, childNode.Node)
+	// 构建树
+	roots := make([]*systemdto.MenuTreeNode, 0)
+	for _, node := range nodeMap {
+		if node.ParentId == "" {
+			roots = append(roots, node)
+		} else if parent, ok := nodeMap[node.ParentId]; ok {
+			parent.Children = append(parent.Children, node)
 		}
-		menuNode.Node.Children = children
 	}
 
-	return menuNode
+	return roots
 }
 
 // Status 更新菜单状态
@@ -467,6 +440,59 @@ func (s *sSysMenu) Status(ctx context.Context, in *systemdto.MenuStatusInp) erro
 		return errs.Wrap(ierrs.ErrSysMenuStatusUpdateFailed, err)
 	}
 	return nil
+}
+
+// fillAncestors 补全菜单列表中缺失的祖先节点（如 catalog 类型父节点不在角色菜单里的情况）
+func (s *sSysMenu) fillAncestors(ctx context.Context, menus []*entity.SysMenu) ([]*entity.SysMenu, error) {
+	existing := make(map[string]*entity.SysMenu, len(menus))
+	for _, m := range menus {
+		existing[m.Id] = m
+	}
+
+	// 收集所有缺失的父节点 ID
+	missing := make(map[string]struct{})
+	for _, m := range menus {
+		pid := tree.NormalizePid(m.Pid)
+		if pid != "" {
+			if _, ok := existing[pid]; !ok {
+				missing[pid] = struct{}{}
+			}
+		}
+	}
+
+	for len(missing) > 0 {
+		ids := make([]string, 0, len(missing))
+		for id := range missing {
+			ids = append(ids, id)
+		}
+
+		var parents []*entity.SysMenu
+		err := dao.SysMenu.Ctx(ctx).
+			WhereIn(dao.SysMenu.Columns().Id, ids).
+			Where(dao.SysMenu.Columns().Status, consts.StatusEnabled).
+			Scan(&parents)
+		if err != nil {
+			return nil, errs.Wrap(ierrs.ErrSysMenuQueryFailed, err)
+		}
+
+		missing = make(map[string]struct{})
+		for _, p := range parents {
+			if _, ok := existing[p.Id]; ok {
+				continue
+			}
+			existing[p.Id] = p
+			menus = append(menus, p)
+			// 继续向上查找
+			ppid := tree.NormalizePid(p.Pid)
+			if ppid != "" {
+				if _, ok := existing[ppid]; !ok {
+					missing[ppid] = struct{}{}
+				}
+			}
+		}
+	}
+
+	return menus, nil
 }
 
 // isDescendant 检查 targetId 是否是 ancestorId 的子孙菜单

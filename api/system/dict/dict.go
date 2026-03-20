@@ -36,7 +36,7 @@ type TypePageRes struct {
 
 type TypeDetailReq struct {
 	g.Meta `path:"/dict/type/{id}" method:"get" tags:"Sys-Dict" perm:"system.dict.info" summary:"查询字典类型详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"字典类型ID"`
+	Id     string `json:"id" p:"id" dc:"字典类型ID"`
 }
 
 type TypeDetailRes struct {
@@ -74,6 +74,15 @@ type TypeDeleteReq struct {
 }
 
 type TypeDeleteRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+type TypeDeleteByIdReq struct {
+	g.Meta `path:"/dict/type/{id}" method:"delete" tags:"Sys-Dict" perm:"system.dict.delete" summary:"删除单个字典类型"`
+	Id     string `json:"id" p:"id" dc:"字典类型ID"`
+}
+
+type TypeDeleteByIdRes struct {
 	g.Meta `mime:"application/json"`
 }
 
@@ -117,7 +126,7 @@ type DataPageRes struct {
 
 type DataDetailReq struct {
 	g.Meta `path:"/dict/data/{id}" method:"get" tags:"Sys-Dict" perm:"system.dict.info" summary:"查询字典数据详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"字典数据ID"`
+	Id     string `json:"id" p:"id" dc:"字典数据ID"`
 }
 
 type DataDetailRes struct {
@@ -158,6 +167,15 @@ type DataDeleteRes struct {
 	g.Meta `mime:"application/json"`
 }
 
+type DataDeleteByIdReq struct {
+	g.Meta `path:"/dict/data/{id}" method:"delete" tags:"Sys-Dict" perm:"system.dict.delete" summary:"删除单个字典数据"`
+	Id     string `json:"id" p:"id" dc:"字典数据ID"`
+}
+
+type DataDeleteByIdRes struct {
+	g.Meta `mime:"application/json"`
+}
+
 // ========== 更新字典数据状态 ==========
 
 type DataStatusReq struct {
@@ -173,7 +191,7 @@ type DataStatusRes struct {
 
 type GetDataByTypeCodeReq struct {
 	g.Meta   `path:"/dict/data/type/{typeCode}" method:"get" tags:"Sys-Dict" summary:"根据类型编码获取字典数据"`
-	TypeCode string `json:"typeCode" v:"required" dc:"类型编码"`
+	TypeCode string `json:"typeCode" p:"typeCode" dc:"类型编码"`
 }
 
 type GetDataByTypeCodeRes struct {

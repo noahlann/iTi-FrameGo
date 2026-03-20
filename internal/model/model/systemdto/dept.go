@@ -19,7 +19,7 @@ type DeptQueryInp struct {
 
 // 部门列表模型
 type DeptListModel struct {
-	List []*entity.SysDept `json:"list"`
+	List []*entity.SysDept `json:"list" dc:"列表"`
 }
 
 // 部门详情模型
@@ -51,7 +51,7 @@ type DeptCreateInp struct {
 
 // 更新部门输入参数
 type DeptUpdateInp struct {
-	Id       string  `json:"id" p:"id" v:"required" dc:"部门ID"`
+	Id       string  `json:"id" p:"id" dc:"部门ID"`
 	Pid      *string `json:"pid" dc:"父部门ID"`
 	Name     *string `json:"name" v:"length:1,50" dc:"部门名称"`
 	LeaderId *string `json:"leaderId" dc:"负责人ID"`

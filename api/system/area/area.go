@@ -22,7 +22,7 @@ type ListRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/area/{id}" method:"get" tags:"Sys-Area" summary:"查询地区详情"`
-	Id     int64 `json:"id" p:"id" v:"required" dc:"地区ID"`
+	Id     int64 `json:"id" p:"id" dc:"地区ID"`
 }
 
 type DetailRes struct {

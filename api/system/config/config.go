@@ -16,6 +16,16 @@ type ListRes struct {
 	*systemdto.ConfigListModel
 }
 
+type PageReq struct {
+	g.Meta `path:"/config/page" method:"get" tags:"系统配置" summary:"配置分页"`
+	systemdto.ConfigListInp
+}
+
+type PageRes struct {
+	g.Meta `mime:"application/json"`
+	*systemdto.ConfigListModel
+}
+
 // ========== 配置详情 ==========
 
 type DetailReq struct {
@@ -23,6 +33,16 @@ type DetailReq struct {
 	systemdto.ConfigDetailInp
 }
 type DetailRes struct {
+	*systemdto.ConfigItem
+}
+
+type DetailByIdReq struct {
+	g.Meta `path:"/config/{id}" method:"get" tags:"系统配置" summary:"RESTful 配置详情"`
+	Id     string `json:"id" p:"id"`
+}
+
+type DetailByIdRes struct {
+	g.Meta `mime:"application/json"`
 	*systemdto.ConfigItem
 }
 
@@ -34,6 +54,15 @@ type CreateReq struct {
 }
 type CreateRes struct{}
 
+type CreateRestReq struct {
+	g.Meta `path:"/config" method:"post" tags:"系统配置" summary:"RESTful 创建配置"`
+	systemdto.ConfigCreateInp
+}
+
+type CreateRestRes struct {
+	g.Meta `mime:"application/json"`
+}
+
 // ========== 更新配置 ==========
 
 type UpdateReq struct {
@@ -42,6 +71,16 @@ type UpdateReq struct {
 }
 type UpdateRes struct{}
 
+type UpdateByIdReq struct {
+	g.Meta `path:"/config/{id}" method:"put" tags:"系统配置" summary:"RESTful 更新配置"`
+	Id     string `json:"id" p:"id"`
+	systemdto.ConfigUpdateInp
+}
+
+type UpdateByIdRes struct {
+	g.Meta `mime:"application/json"`
+}
+
 // ========== 删除配置 ==========
 
 type DeleteReq struct {
@@ -49,6 +88,15 @@ type DeleteReq struct {
 	systemdto.ConfigDeleteInp
 }
 type DeleteRes struct{}
+
+type DeleteByIdReq struct {
+	g.Meta `path:"/config/{id}" method:"delete" tags:"系统配置" summary:"RESTful 删除配置"`
+	Id     string `json:"id" p:"id"`
+}
+
+type DeleteByIdRes struct {
+	g.Meta `mime:"application/json"`
+}
 
 // ========== 批量重置为默认值 ==========
 

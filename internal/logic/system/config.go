@@ -48,8 +48,14 @@ func (s *sSysConfig) ListOrPage(ctx context.Context, in *systemdto.ConfigListInp
 	if in.Key != "" {
 		mod = mod.WhereLike(cols.Key, "%"+in.Key+"%")
 	}
+	if in.Code != "" {
+		mod = mod.WhereLike(cols.Key, "%"+in.Code+"%")
+	}
 	if in.Name != "" {
 		mod = mod.WhereLike(cols.Name, "%"+in.Name+"%")
+	}
+	if in.Type != "" {
+		mod = mod.Where(cols.Type, in.Type)
 	}
 	if in.Status != nil {
 		mod = mod.Where(cols.Status, *in.Status)

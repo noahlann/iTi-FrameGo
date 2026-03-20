@@ -36,7 +36,7 @@ type PageRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/resource/{id}" method:"get" tags:"Sys-Resource" perm:"system.resource.info" summary:"查询资源详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"资源ID"`
+	Id     string `json:"id" p:"id" dc:"资源ID"`
 }
 
 type DetailRes struct {

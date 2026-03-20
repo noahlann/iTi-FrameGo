@@ -16,13 +16,15 @@ type ConfigListInp struct {
 	basedto.StatusInp
 	Group string `json:"group" dc:"配置分组"`
 	Key   string `json:"key" dc:"配置键名（模糊搜索）"`
+	Code  string `json:"code" dc:"配置编码（兼容前端字段）"`
 	Name  string `json:"name" dc:"配置名称（模糊搜索）"`
+	Type  string `json:"type" dc:"配置类型"`
 }
 
 // ConfigListModel 配置列表输出
 type ConfigListModel struct {
 	basedto.PageRes
-	List []*ConfigItem `json:"list"`
+	List []*ConfigItem `json:"list" dc:"列表"`
 }
 
 // ConfigItem 配置项
@@ -69,7 +71,7 @@ type ConfigCreateInp struct {
 
 // ConfigUpdateInp 更新配置
 type ConfigUpdateInp struct {
-	Id           string `json:"id" v:"required#validation.config.id.required"`
+	Id           string `json:"id" p:"id"`
 	Name         string `json:"name"`
 	Value        string `json:"value"`
 	DefaultValue string `json:"defaultValue"`
@@ -92,7 +94,7 @@ type ConfigResetInp = basedto.IdsInp
 
 // ConfigGroupListModel 配置分组列表
 type ConfigGroupListModel struct {
-	List []*ConfigGroup `json:"list"`
+	List []*ConfigGroup `json:"list" dc:"列表"`
 }
 
 // ConfigGroup 配置分组
@@ -106,7 +108,7 @@ type ConfigGroup struct {
 
 // GetConfigInp 获取指定分组的配置
 type GetConfigInp struct {
-	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
+	Group string `json:"group" p:"group"`
 }
 
 // GetConfigModel 配置输出
@@ -116,7 +118,7 @@ type GetConfigModel struct {
 
 // UpdateConfigInp 更新指定分组的配置
 type UpdateConfigInp struct {
-	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
+	Group string `json:"group" p:"group"`
 	List  g.Map  `json:"list" v:"required#validation.config.data.required"`
 }
 
@@ -131,7 +133,7 @@ type ConfigSyncInp struct {
 
 // ConfigExportInp 导出配置
 type ConfigExportInp struct {
-	Group string `json:"group" p:"group" v:"required#validation.config.group.required"`
+	Group string `json:"group" p:"group"`
 }
 
 // ConfigExportModel 导出配置输出

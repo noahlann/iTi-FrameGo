@@ -15,7 +15,7 @@ type (
 		PasswordLogin(ctx context.Context, in *authdto.PasswordLoginInp, userType string) (res *authdto.TokenModel, err error)
 		CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, userType string) (res *authdto.TokenModel, err error)
 		Register(ctx context.Context, in *authdto.RegisterInp, userType string) (res any, err error)
-		RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp) (res *authdto.TokenModel, err error)
+		RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp, userType string) (res *authdto.TokenModel, err error)
 		Logout(ctx context.Context)
 	}
 )

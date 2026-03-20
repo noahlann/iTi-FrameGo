@@ -32,6 +32,7 @@ func init() {
 }
 
 func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginInp, userType string) (res *authdto.TokenModel, err error) {
+	userType = normalizeAuthUserType(userType)
 	var (
 		uCols = dao.SysUser.Columns()
 		user  *entity.SysUser
@@ -111,6 +112,7 @@ func (s *sApiAuth) PasswordLogin(ctx context.Context, in *authdto.PasswordLoginI
 }
 
 func (s *sApiAuth) CodeLogin(ctx context.Context, in *authdto.CodeLoginInp, userType string) (res *authdto.TokenModel, err error) {
+	userType = normalizeAuthUserType(userType)
 	var (
 		uCols = dao.SysUser.Columns()
 		user  *entity.SysUser
@@ -197,6 +199,7 @@ func (s *sApiAuth) handleLogin(ctx context.Context, user *entity.SysUser, userTy
 
 // 注册
 func (s *sApiAuth) Register(ctx context.Context, in *authdto.RegisterInp, userType string) (res any, err error) {
+	userType = normalizeAuthUserType(userType)
 	var user *entity.SysUser
 	if in.Password != "" {
 		user, err = s.registerByPassword(ctx, in, userType)
@@ -308,8 +311,9 @@ func (s *sApiAuth) newUserByRegister(ctx context.Context, in *authdto.RegisterIn
 	return user, nil
 }
 
-func (s *sApiAuth) RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp) (res *authdto.TokenModel, err error) {
-	issued, err := token.RefreshToken(ctx, in.RefreshToken)
+func (s *sApiAuth) RefreshToken(ctx context.Context, in *authdto.RefreshTokenInp, userType string) (res *authdto.TokenModel, err error) {
+	userType = normalizeAuthUserType(userType)
+	issued, err := token.RefreshToken(ctx, in.RefreshToken, userType)
 	if err != nil {
 		return nil, errs.WrapIfNoCode(ierrs.ErrAuthLoginFailed, err)
 	}
@@ -320,6 +324,13 @@ func (s *sApiAuth) Logout(ctx context.Context) {
 	if err := token.LogoutCurrent(ctx); err != nil {
 		glog.Debugf(ctx, "登出失败，跳过。err:%+v", err)
 	}
+}
+
+func normalizeAuthUserType(userType string) string {
+	if userType == "" {
+		return consts.DefaultUserType
+	}
+	return userType
 }
 
 func buildTokenModel(issued *token.AuthResult) *authdto.TokenModel {

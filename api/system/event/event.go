@@ -33,7 +33,7 @@ type PageRes struct {
 // 查询事件日志详情
 type DetailReq struct {
 	g.Meta `path:"/event/{id}" method:"get" tags:"Sys-Event" perm:"system.event.info" summary:"查询事件日志详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"事件日志ID"`
+	Id     string `json:"id" p:"id" dc:"事件日志ID"`
 }
 
 type DetailRes struct {

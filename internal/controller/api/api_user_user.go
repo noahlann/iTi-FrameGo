@@ -5,12 +5,34 @@ import (
 
 	"iTi-FrameGo/api/api/user"
 	"iTi-FrameGo/internal/library/token"
+	"iTi-FrameGo/internal/model"
 	"iTi-FrameGo/internal/service"
 )
 
 func (c *ControllerUser) Current(ctx context.Context, req *user.CurrentReq) (res *user.CurrentRes, err error) {
 	res = new(user.CurrentRes)
-	res.FullUserModel, err = token.FullUser(ctx)
+	res.FullUserModel, err = loadCurrentFullUser(ctx)
+	return
+}
+
+func (c *ControllerUser) Codes(ctx context.Context, req *user.CodesReq) (res *user.CodesRes, err error) {
+	fullUser, err := loadCurrentFullUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	codes := make([]string, 0, len(fullUser.Menus))
+	codeSet := make(map[string]struct{})
+	for _, menuItem := range fullUser.Menus {
+		if menuItem == nil || menuItem.AuthCode == "" {
+			continue
+		}
+		if _, ok := codeSet[menuItem.AuthCode]; ok {
+			continue
+		}
+		codeSet[menuItem.AuthCode] = struct{}{}
+		codes = append(codes, menuItem.AuthCode)
+	}
+	res = &user.CodesRes{List: codes}
 	return
 }
 
@@ -57,4 +79,15 @@ func (c *ControllerUser) UnbindSocial(ctx context.Context, req *user.UnbindSocia
 	}
 	res = &user.UnbindSocialRes{}
 	return
+}
+
+func loadCurrentFullUser(ctx context.Context) (*model.FullUserModel, error) {
+	fullUser, err := token.FullUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if fullUser != nil && len(fullUser.Menus) > 0 {
+		return fullUser, nil
+	}
+	return service.SysUser().GetFullUser(ctx, token.UserId(ctx), model.FullUserOption{WithAttributes: true})
 }

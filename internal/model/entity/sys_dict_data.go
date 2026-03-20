@@ -13,6 +13,7 @@ type SysDictData struct {
 	Id        string      `json:"id"        orm:"id"         description:"主键ID"`
 	TypeCode  string      `json:"typeCode"  orm:"type_code"  description:"类型编码"`
 	Label     string      `json:"label"     orm:"label"      description:"标签"`
+	I18nKey   string      `json:"i18nKey"   orm:"i18n_key"   description:"国际化键"`
 	Value     string      `json:"value"     orm:"value"      description:"值"`
 	ValueType string      `json:"valueType" orm:"value_type" description:"键值数据类型：string,int,uint,bool,datetime,date"`
 	ListClass string      `json:"listClass" orm:"list_class" description:"回显样式"`

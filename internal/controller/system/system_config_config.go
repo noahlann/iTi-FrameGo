@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"iTi-FrameGo/api/system/config"
+	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 
@@ -20,12 +21,34 @@ func (c *ControllerConfig) List(ctx context.Context, req *config.ListReq) (res *
 	return
 }
 
+func (c *ControllerConfig) Page(ctx context.Context, req *config.PageReq) (res *config.PageRes, err error) {
+	list, totalCount, err := service.SysConfig().ListOrPage(ctx, &req.ConfigListInp)
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		list = &systemdto.ConfigListModel{}
+	}
+	list.PageRes.Pack(req.PageReq, totalCount)
+	res = &config.PageRes{ConfigListModel: list}
+	return
+}
+
 func (c *ControllerConfig) Detail(ctx context.Context, req *config.DetailReq) (res *config.DetailRes, err error) {
 	detail, err := service.SysConfig().Detail(ctx, &req.ConfigDetailInp)
 	if err != nil {
 		return nil, err
 	}
 	res = &config.DetailRes{ConfigItem: detail}
+	return
+}
+
+func (c *ControllerConfig) DetailById(ctx context.Context, req *config.DetailByIdReq) (res *config.DetailByIdRes, err error) {
+	detail, err := service.SysConfig().Detail(ctx, &systemdto.ConfigDetailInp{Id: req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &config.DetailByIdRes{ConfigItem: detail}
 	return
 }
 
@@ -38,6 +61,15 @@ func (c *ControllerConfig) Create(ctx context.Context, req *config.CreateReq) (r
 	return
 }
 
+func (c *ControllerConfig) CreateRest(ctx context.Context, req *config.CreateRestReq) (res *config.CreateRestRes, err error) {
+	err = service.SysConfig().Create(ctx, &req.ConfigCreateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &config.CreateRestRes{}
+	return
+}
+
 func (c *ControllerConfig) Update(ctx context.Context, req *config.UpdateReq) (res *config.UpdateRes, err error) {
 	err = service.SysConfig().Update(ctx, &req.ConfigUpdateInp)
 	if err != nil {
@@ -47,12 +79,30 @@ func (c *ControllerConfig) Update(ctx context.Context, req *config.UpdateReq) (r
 	return
 }
 
+func (c *ControllerConfig) UpdateById(ctx context.Context, req *config.UpdateByIdReq) (res *config.UpdateByIdRes, err error) {
+	err = service.SysConfig().Update(ctx, &req.ConfigUpdateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &config.UpdateByIdRes{}
+	return
+}
+
 func (c *ControllerConfig) Delete(ctx context.Context, req *config.DeleteReq) (res *config.DeleteRes, err error) {
 	err = service.SysConfig().Delete(ctx, &req.ConfigDeleteInp)
 	if err != nil {
 		return nil, err
 	}
 	res = &config.DeleteRes{}
+	return
+}
+
+func (c *ControllerConfig) DeleteById(ctx context.Context, req *config.DeleteByIdReq) (res *config.DeleteByIdRes, err error) {
+	err = service.SysConfig().Delete(ctx, &basedto.IdsInp{Ids: []any{req.Id}})
+	if err != nil {
+		return nil, err
+	}
+	res = &config.DeleteByIdRes{}
 	return
 }
 

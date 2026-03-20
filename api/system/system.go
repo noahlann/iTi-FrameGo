@@ -52,10 +52,15 @@ type ISystemBlacklist interface {
 
 type ISystemConfig interface {
 	List(ctx context.Context, req *config.ListReq) (res *config.ListRes, err error)
+	Page(ctx context.Context, req *config.PageReq) (res *config.PageRes, err error)
 	Detail(ctx context.Context, req *config.DetailReq) (res *config.DetailRes, err error)
+	DetailById(ctx context.Context, req *config.DetailByIdReq) (res *config.DetailByIdRes, err error)
 	Create(ctx context.Context, req *config.CreateReq) (res *config.CreateRes, err error)
+	CreateRest(ctx context.Context, req *config.CreateRestReq) (res *config.CreateRestRes, err error)
 	Update(ctx context.Context, req *config.UpdateReq) (res *config.UpdateRes, err error)
+	UpdateById(ctx context.Context, req *config.UpdateByIdReq) (res *config.UpdateByIdRes, err error)
 	Delete(ctx context.Context, req *config.DeleteReq) (res *config.DeleteRes, err error)
+	DeleteById(ctx context.Context, req *config.DeleteByIdReq) (res *config.DeleteByIdRes, err error)
 	Reset(ctx context.Context, req *config.ResetReq) (res *config.ResetRes, err error)
 	GroupList(ctx context.Context, req *config.GroupListReq) (res *config.GroupListRes, err error)
 	GetByGroup(ctx context.Context, req *config.GetByGroupReq) (res *config.GetByGroupRes, err error)
@@ -72,6 +77,7 @@ type ISystemDept interface {
 	Create(ctx context.Context, req *dept.CreateReq) (res *dept.CreateRes, err error)
 	Update(ctx context.Context, req *dept.UpdateReq) (res *dept.UpdateRes, err error)
 	Delete(ctx context.Context, req *dept.DeleteReq) (res *dept.DeleteRes, err error)
+	DeleteById(ctx context.Context, req *dept.DeleteByIdReq) (res *dept.DeleteByIdRes, err error)
 	Tree(ctx context.Context, req *dept.TreeReq) (res *dept.TreeRes, err error)
 	Status(ctx context.Context, req *dept.StatusReq) (res *dept.StatusRes, err error)
 }
@@ -83,6 +89,7 @@ type ISystemDict interface {
 	TypeCreate(ctx context.Context, req *dict.TypeCreateReq) (res *dict.TypeCreateRes, err error)
 	TypeUpdate(ctx context.Context, req *dict.TypeUpdateReq) (res *dict.TypeUpdateRes, err error)
 	TypeDelete(ctx context.Context, req *dict.TypeDeleteReq) (res *dict.TypeDeleteRes, err error)
+	TypeDeleteById(ctx context.Context, req *dict.TypeDeleteByIdReq) (res *dict.TypeDeleteByIdRes, err error)
 	TypeStatus(ctx context.Context, req *dict.TypeStatusReq) (res *dict.TypeStatusRes, err error)
 	DataList(ctx context.Context, req *dict.DataListReq) (res *dict.DataListRes, err error)
 	DataPage(ctx context.Context, req *dict.DataPageReq) (res *dict.DataPageRes, err error)
@@ -90,6 +97,7 @@ type ISystemDict interface {
 	DataCreate(ctx context.Context, req *dict.DataCreateReq) (res *dict.DataCreateRes, err error)
 	DataUpdate(ctx context.Context, req *dict.DataUpdateReq) (res *dict.DataUpdateRes, err error)
 	DataDelete(ctx context.Context, req *dict.DataDeleteReq) (res *dict.DataDeleteRes, err error)
+	DataDeleteById(ctx context.Context, req *dict.DataDeleteByIdReq) (res *dict.DataDeleteByIdRes, err error)
 	DataStatus(ctx context.Context, req *dict.DataStatusReq) (res *dict.DataStatusRes, err error)
 	GetDataByTypeCode(ctx context.Context, req *dict.GetDataByTypeCodeReq) (res *dict.GetDataByTypeCodeRes, err error)
 }
@@ -117,6 +125,7 @@ type ISystemLog interface {
 	AccessLogPage(ctx context.Context, req *log.AccessLogPageReq) (res *log.AccessLogPageRes, err error)
 	AccessLogDetail(ctx context.Context, req *log.AccessLogDetailReq) (res *log.AccessLogDetailRes, err error)
 	AccessLogDelete(ctx context.Context, req *log.AccessLogDeleteReq) (res *log.AccessLogDeleteRes, err error)
+	AccessLogDeleteById(ctx context.Context, req *log.AccessLogDeleteByIdReq) (res *log.AccessLogDeleteByIdRes, err error)
 	LoginLogList(ctx context.Context, req *log.LoginLogListReq) (res *log.LoginLogListRes, err error)
 	LoginLogPage(ctx context.Context, req *log.LoginLogPageReq) (res *log.LoginLogPageRes, err error)
 	LoginLogDelete(ctx context.Context, req *log.LoginLogDeleteReq) (res *log.LoginLogDeleteRes, err error)
@@ -134,9 +143,11 @@ type ISystemMenu interface {
 	Create(ctx context.Context, req *menu.CreateReq) (res *menu.CreateRes, err error)
 	Update(ctx context.Context, req *menu.UpdateReq) (res *menu.UpdateRes, err error)
 	Delete(ctx context.Context, req *menu.DeleteReq) (res *menu.DeleteRes, err error)
+	DeleteById(ctx context.Context, req *menu.DeleteByIdReq) (res *menu.DeleteByIdRes, err error)
 	Tree(ctx context.Context, req *menu.TreeReq) (res *menu.TreeRes, err error)
 	UserMenuTree(ctx context.Context, req *menu.UserMenuTreeReq) (res *menu.UserMenuTreeRes, err error)
 	Status(ctx context.Context, req *menu.StatusReq) (res *menu.StatusRes, err error)
+	Check(ctx context.Context, req *menu.CheckReq) (res *menu.CheckRes, err error)
 }
 
 type ISystemNos interface {
@@ -183,6 +194,7 @@ type ISystemRole interface {
 	Create(ctx context.Context, req *role.CreateReq) (res *role.CreateRes, err error)
 	Update(ctx context.Context, req *role.UpdateReq) (res *role.UpdateRes, err error)
 	Delete(ctx context.Context, req *role.DeleteReq) (res *role.DeleteRes, err error)
+	DeleteById(ctx context.Context, req *role.DeleteByIdReq) (res *role.DeleteByIdRes, err error)
 	Tree(ctx context.Context, req *role.TreeReq) (res *role.TreeRes, err error)
 	Status(ctx context.Context, req *role.StatusReq) (res *role.StatusRes, err error)
 	CheckCode(ctx context.Context, req *role.CheckCodeReq) (res *role.CheckCodeRes, err error)
@@ -211,6 +223,7 @@ type ISystemUser interface {
 	Create(ctx context.Context, req *user.CreateReq) (res *user.CreateRes, err error)
 	Update(ctx context.Context, req *user.UpdateReq) (res *user.UpdateRes, err error)
 	Delete(ctx context.Context, req *user.DeleteReq) (res *user.DeleteRes, err error)
+	DeleteById(ctx context.Context, req *user.DeleteByIdReq) (res *user.DeleteByIdRes, err error)
 	CheckDuplicated(ctx context.Context, req *user.CheckDuplicatedReq) (res *user.CheckDuplicatedRes, err error)
 	AttributeList(ctx context.Context, req *user.AttributeListReq) (res *user.AttributeListRes, err error)
 	AttributePage(ctx context.Context, req *user.AttributePageReq) (res *user.AttributePageRes, err error)

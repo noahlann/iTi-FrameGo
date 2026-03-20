@@ -23,7 +23,7 @@ type SysUserQueryInp struct {
 
 // 用户列表模型
 type UserListModel struct {
-	List []*entity.SysUser
+	List []*entity.SysUser `json:"list" dc:"列表"`
 }
 
 func (u *UserListModel) Sensitive() *UserListModel {

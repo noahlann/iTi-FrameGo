@@ -15,6 +15,7 @@ type SysDictType struct {
 	Id        any         // 主键ID
 	Name      any         // 类型名称
 	Code      any         // 类型编码
+	I18nKey   any         // 国际化键
 	Desc      any         // 描述
 	Sort      any         // 排序
 	Status    any         // 状态：0-禁用 1-启用

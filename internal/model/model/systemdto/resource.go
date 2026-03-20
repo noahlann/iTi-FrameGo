@@ -23,7 +23,7 @@ type ResourceQueryInp struct {
 
 // 资源列表模型
 type ResourceListModel struct {
-	List []*entity.SysResources `json:"list"`
+	List []*entity.SysResources `json:"list" dc:"列表"`
 }
 
 // 资源详情模型
@@ -48,7 +48,7 @@ type ResourceCreateInp struct {
 
 // 更新资源输入参数
 type ResourceUpdateInp struct {
-	Id       string  `json:"id" p:"id" v:"required" dc:"资源ID"`
+	Id       string  `json:"id" p:"id" dc:"资源ID"`
 	Code     *string `json:"code" v:"length:1,100" dc:"权限码"`
 	Module   *string `json:"module" v:"length:1,50" dc:"模块名称"`
 	Resource *string `json:"resource" v:"length:1,50" dc:"资源名称"`

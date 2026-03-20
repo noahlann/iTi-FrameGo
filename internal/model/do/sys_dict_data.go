@@ -15,6 +15,7 @@ type SysDictData struct {
 	Id        any         // 主键ID
 	TypeCode  any         // 类型编码
 	Label     any         // 标签
+	I18nKey   any         // 国际化键
 	Value     any         // 值
 	ValueType any         // 键值数据类型：string,int,uint,bool,datetime,date
 	ListClass any         // 回显样式

@@ -54,3 +54,12 @@ type AccessLogDeleteReq struct {
 type AccessLogDeleteRes struct {
 	g.Meta `mime:"application/json"`
 }
+
+type AccessLogDeleteByIdReq struct {
+	g.Meta `path:"/log/access/{id}" method:"delete" tags:"Sys-Log" perm:"system.log.delete" summary:"删除单个请求日志"`
+	basedto.IdInp
+}
+
+type AccessLogDeleteByIdRes struct {
+	g.Meta `mime:"application/json"`
+}

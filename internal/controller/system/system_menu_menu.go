@@ -70,6 +70,15 @@ func (c *ControllerMenu) Delete(ctx context.Context, req *menu.DeleteReq) (res *
 	return
 }
 
+func (c *ControllerMenu) DeleteById(ctx context.Context, req *menu.DeleteByIdReq) (res *menu.DeleteByIdRes, err error) {
+	err = service.SysMenu().Delete(ctx, []string{req.Id})
+	if err != nil {
+		return nil, err
+	}
+	res = &menu.DeleteByIdRes{}
+	return
+}
+
 func (c *ControllerMenu) Tree(ctx context.Context, req *menu.TreeReq) (res *menu.TreeRes, err error) {
 	treeNodes, err := service.SysMenu().GetMenuTree(ctx, req.Pid)
 	if err != nil {
@@ -94,5 +103,14 @@ func (c *ControllerMenu) Status(ctx context.Context, req *menu.StatusReq) (res *
 		return nil, err
 	}
 	res = &menu.StatusRes{}
+	return
+}
+
+func (c *ControllerMenu) Check(ctx context.Context, req *menu.CheckReq) (res *menu.CheckRes, err error) {
+	exists, err := service.SysMenu().CheckDuplicated(ctx, &req.MenuCheckDuplicatedInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &menu.CheckRes{Exists: exists}
 	return
 }

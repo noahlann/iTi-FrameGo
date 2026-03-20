@@ -3,7 +3,6 @@ package systemdto
 import (
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/basedto"
-	"iTi-FrameGo/utility/tree"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 )
@@ -22,7 +21,7 @@ type MenuQueryInp struct {
 
 // 菜单列表模型
 type MenuListModel struct {
-	List []*entity.SysMenu `json:"list"`
+	List []*entity.SysMenu `json:"list" dc:"列表"`
 }
 
 // 菜单详情模型
@@ -33,14 +32,17 @@ type MenuDetailModel struct {
 
 // 菜单树节点模型
 type MenuTreeNode struct {
-	*tree.Node
-	Type      string      `json:"type" dc:"菜单类型"`
-	Path      string      `json:"path" dc:"路径"`
-	Component string      `json:"component" dc:"组件"`
-	AuthCode  string      `json:"authCode" dc:"权限编码"`
-	Sort      int         `json:"sort" dc:"排序"`
-	Status    int         `json:"status" dc:"状态"`
-	Metadata  *gjson.Json `json:"metadata" dc:"元数据"`
+	Id        string          `json:"id"`
+	ParentId  string          `json:"parentId"`
+	Name      string          `json:"name"`
+	Type      string          `json:"type" dc:"菜单类型"`
+	Path      string          `json:"path" dc:"路径"`
+	Component string          `json:"component" dc:"组件"`
+	AuthCode  string          `json:"authCode" dc:"权限编码"`
+	Sort      int             `json:"sort" dc:"排序"`
+	Status    int             `json:"status" dc:"状态"`
+	Metadata  *gjson.Json     `json:"metadata" dc:"元数据"`
+	Children  []*MenuTreeNode `json:"children"`
 }
 
 // 创建菜单输入参数
@@ -60,7 +62,7 @@ type MenuCreateInp struct {
 
 // 更新菜单输入参数
 type MenuUpdateInp struct {
-	Id        string      `json:"id" p:"id" v:"required" dc:"菜单ID"`
+	Id        string      `json:"id" p:"id" dc:"菜单ID"`
 	Pid       *string     `json:"pid" dc:"父菜单ID"`
 	Name      *string     `json:"name" v:"length:1,50" dc:"菜单名称"`
 	Type      *string     `json:"type" v:"in:menu,button" dc:"菜单类型"`
@@ -78,6 +80,13 @@ type MenuUpdateInp struct {
 type MenuStatusInp struct {
 	basedto.IdInp
 	basedto.StatusInp
+}
+
+// 菜单重复检查输入
+type MenuCheckDuplicatedInp struct {
+	Id   string `json:"id" dc:"菜单ID（编辑时传入）"`
+	Name string `json:"name" dc:"菜单名称"`
+	Path string `json:"path" dc:"路由路径"`
 }
 
 // 用户菜单树查询参数

@@ -16,7 +16,7 @@ type AreaQueryInp struct {
 
 // 地区列表模型
 type AreaListModel struct {
-	List []*entity.SysArea `json:"list"`
+	List []*entity.SysArea `json:"list" dc:"列表"`
 }
 
 // 地区详情模型
@@ -44,8 +44,7 @@ type GetAreaByPidInp struct {
 
 // 地区级联选择器数据模型
 type AreaCascaderModel struct {
-	Value    int64                    `json:"value" dc:"地区ID"`
-	Label    string                   `json:"label" dc:"地区名称"`
-	Children []*AreaCascaderModel     `json:"children,omitempty" dc:"子地区"`
+	Value    int64                `json:"value" dc:"地区ID"`
+	Label    string               `json:"label" dc:"地区名称"`
+	Children []*AreaCascaderModel `json:"children,omitempty" dc:"子地区"`
 }
-

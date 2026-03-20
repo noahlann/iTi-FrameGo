@@ -10,7 +10,7 @@ import (
 
 type DetailReq struct {
 	g.Meta `path:"/user/{id}" tags:"Sys-User" method:"get" perm:"system.user.info" summary:"查询用户详情"`
-	Id     string `json:"id" p:"id" dc:"用户ID" v:"required"`
+	Id     string `p:"id" dc:"用户ID"`
 }
 
 type DetailRes struct {
@@ -63,6 +63,15 @@ type DeleteReq struct {
 }
 
 type DeleteRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+type DeleteByIdReq struct {
+	g.Meta `path:"/user/{id}" tags:"Sys-User" method:"delete" perm:"system.user.delete" summary:"删除单个用户"`
+	Id     string `json:"id" p:"id" dc:"用户ID"`
+}
+
+type DeleteByIdRes struct {
 	g.Meta `mime:"application/json"`
 }
 

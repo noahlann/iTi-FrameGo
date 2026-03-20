@@ -19,7 +19,7 @@ type DictTypeQueryInp struct {
 
 // 字典类型列表模型
 type DictTypeListModel struct {
-	List []*entity.SysDictType `json:"list"`
+	List []*entity.SysDictType `json:"list" dc:"列表"`
 }
 
 // 字典类型详情模型
@@ -30,19 +30,21 @@ type DictTypeDetailModel struct {
 
 // 创建字典类型输入参数
 type DictTypeCreateInp struct {
-	Name   string `json:"name" v:"required|length:1,50" dc:"类型名称"`
-	Code   string `json:"code" v:"required|length:1,50" dc:"类型编码"`
-	Sort   int    `json:"sort" dc:"排序"`
-	Status *int   `json:"status" dc:"状态：0-禁用 1-启用"`
-	Desc   string `json:"desc" dc:"描述"`
+	Name    string `json:"name" v:"required|length:1,50" dc:"类型名称"`
+	Code    string `json:"code" v:"required|length:1,50" dc:"类型编码"`
+	I18nKey string `json:"i18nKey" dc:"国际化键"`
+	Sort    int    `json:"sort" dc:"排序"`
+	Status  *int   `json:"status" dc:"状态：0-禁用 1-启用"`
+	Desc    string `json:"desc" dc:"描述"`
 }
 
 // 更新字典类型输入参数
 type DictTypeUpdateInp struct {
-	Id   string  `json:"id" p:"id" v:"required" dc:"字典类型ID"`
-	Name *string `json:"name" v:"length:1,50" dc:"类型名称"`
-	Code *string `json:"code" v:"length:1,50" dc:"类型编码"`
-	Sort *int    `json:"sort" dc:"排序"`
+	Id      string  `json:"id" p:"id" dc:"字典类型ID"`
+	Name    *string `json:"name" v:"length:1,50" dc:"类型名称"`
+	Code    *string `json:"code" v:"length:1,50" dc:"类型编码"`
+	I18nKey *string `json:"i18nKey" dc:"国际化键"`
+	Sort    *int    `json:"sort" dc:"排序"`
 	basedto.StatusInp
 	Desc *string `json:"desc" dc:"描述"`
 }
@@ -69,7 +71,7 @@ type DictDataQueryInp struct {
 
 // 字典数据列表模型
 type DictDataListModel struct {
-	List []*entity.SysDictData `json:"list"`
+	List []*entity.SysDictData `json:"list" dc:"列表"`
 }
 
 // 字典数据详情模型
@@ -82,6 +84,7 @@ type DictDataDetailModel struct {
 type DictDataCreateInp struct {
 	TypeCode  string `json:"typeCode" v:"required" dc:"类型编码"`
 	Label     string `json:"label" v:"required|length:1,50" dc:"标签"`
+	I18nKey   string `json:"i18nKey" dc:"国际化键"`
 	Value     string `json:"value" v:"required|length:1,100" dc:"值"`
 	ValueType string `json:"valueType" dc:"值类型：string,int,uint,bool,datetime,date"`
 	ListClass string `json:"listClass" dc:"回显样式"`
@@ -93,9 +96,10 @@ type DictDataCreateInp struct {
 
 // 更新字典数据输入参数
 type DictDataUpdateInp struct {
-	Id        string  `json:"id" p:"id" v:"required" dc:"字典数据ID"`
+	Id        string  `json:"id" p:"id" dc:"字典数据ID"`
 	TypeCode  *string `json:"typeCode" dc:"类型编码"`
 	Label     *string `json:"label" v:"length:1,50" dc:"标签"`
+	I18nKey   *string `json:"i18nKey" dc:"国际化键"`
 	Value     *string `json:"value" v:"length:1,100" dc:"值"`
 	ValueType *string `json:"valueType" dc:"值类型"`
 	ListClass *string `json:"listClass" dc:"回显样式"`
@@ -119,6 +123,7 @@ type GetDictDataByTypeCodeInp struct {
 // 字典数据输出模型（前端使用）
 type DictDataModel struct {
 	Label     string `json:"label" dc:"标签"`
+	I18nKey   string `json:"i18nKey,omitempty" dc:"国际化键"`
 	Value     any    `json:"value" dc:"值"`
 	ListClass string `json:"listClass" dc:"回显样式"`
 	IsDefault bool   `json:"isDefault" dc:"是否默认"`

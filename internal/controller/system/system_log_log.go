@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"iTi-FrameGo/api/system/log"
+	"iTi-FrameGo/internal/model/model/basedto"
 	"iTi-FrameGo/internal/service"
 )
 
@@ -42,5 +43,14 @@ func (c *ControllerLog) AccessLogDelete(ctx context.Context, req *log.AccessLogD
 		return nil, err
 	}
 	res = &log.AccessLogDeleteRes{}
+	return
+}
+
+func (c *ControllerLog) AccessLogDeleteById(ctx context.Context, req *log.AccessLogDeleteByIdReq) (res *log.AccessLogDeleteByIdRes, err error) {
+	err = service.SysLog().Delete(ctx, &basedto.IdsInp{Ids: []any{req.Id}})
+	if err != nil {
+		return nil, err
+	}
+	res = &log.AccessLogDeleteByIdRes{}
 	return
 }

@@ -123,12 +123,13 @@ func (s *sSysDict) TypeCreate(ctx context.Context, in *systemdto.DictTypeCreateI
 
 	// 构建字典类型数据
 	dictType := &do.SysDictType{
-		Id:     guid.S(),
-		Name:   in.Name,
-		Code:   in.Code,
-		Sort:   in.Sort,
-		Status: consts.StatusEnabled,
-		Desc:   in.Desc,
+		Id:      guid.S(),
+		Name:    in.Name,
+		Code:    in.Code,
+		I18nKey: in.I18nKey,
+		Sort:    in.Sort,
+		Status:  consts.StatusEnabled,
+		Desc:    in.Desc,
 	}
 
 	if in.Status != nil {
@@ -383,6 +384,7 @@ func (s *sSysDict) DataCreate(ctx context.Context, in *systemdto.DictDataCreateI
 		Id:        guid.S(),
 		TypeCode:  in.TypeCode,
 		Label:     in.Label,
+		I18nKey:   in.I18nKey,
 		Value:     in.Value,
 		ValueType: in.ValueType,
 		ListClass: in.ListClass,
@@ -543,6 +545,7 @@ func (s *sSysDict) GetDataByTypeCode(ctx context.Context, typeCode string) ([]*s
 
 		result = append(result, &systemdto.DictDataModel{
 			Label:     data.Label,
+			I18nKey:   data.I18nKey,
 			Value:     value,
 			ListClass: data.ListClass,
 			IsDefault: data.IsDefault,

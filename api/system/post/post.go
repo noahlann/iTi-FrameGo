@@ -36,7 +36,7 @@ type PageRes struct {
 
 type DetailReq struct {
 	g.Meta `path:"/post/{id}" method:"get" tags:"Sys-Post" perm:"system.post.info" summary:"查询岗位详情"`
-	Id     string `json:"id" p:"id" v:"required" dc:"岗位ID"`
+	Id     string `json:"id" p:"id" dc:"岗位ID"`
 }
 
 type DetailRes struct {
