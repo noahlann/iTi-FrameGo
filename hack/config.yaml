@@ -13,7 +13,10 @@ gfcli:
         noModelComment: true
         # jsonCase: "Snake"
         gJsonSupport: true
-        clear: false
+        clear: true
+        fieldMapping:
+          sys_config.value:
+            type: "*string"
     enums:
       src:  "internal/consts"
       path: "../boot/boot_enums.go"

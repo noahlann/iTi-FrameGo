@@ -13,6 +13,7 @@ import (
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/errs"
 	"iTi-FrameGo/utility/tree"
+	"sort"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -52,11 +53,6 @@ func (s *sSysMenu) ListOrPage(ctx context.Context, in *systemdto.MenuQueryInp) (
 	// 父菜单ID
 	if in.Pid != "" {
 		mod = mod.Where(cols.Pid, in.Pid)
-	}
-
-	// 权限编码
-	if in.AuthCode != "" {
-		mod = mod.WhereLike(cols.AuthCode, iorm.Like(in.AuthCode))
 	}
 
 	// 状态
@@ -128,19 +124,6 @@ func (s *sSysMenu) Create(ctx context.Context, in *systemdto.MenuCreateInp) erro
 		}
 	}
 
-	// 检查权限编码是否重复
-	if in.AuthCode != "" {
-		exists, err := dao.SysMenu.Ctx(ctx).
-			Where(dao.SysMenu.Columns().AuthCode, in.AuthCode).
-			Exist()
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysMenuAuthCodeCheckFailed, err)
-		}
-		if exists {
-			return errs.New(ierrs.ErrSysMenuAuthCodeExists)
-		}
-	}
-
 	// 构建菜单数据
 	menu := &do.SysMenu{
 		Id:        guid.S(),
@@ -150,7 +133,6 @@ func (s *sSysMenu) Create(ctx context.Context, in *systemdto.MenuCreateInp) erro
 		Path:      in.Path,
 		Component: in.Component,
 		Redirect:  in.Redirect,
-		AuthCode:  in.AuthCode,
 		Sort:      in.Sort,
 		Metadata:  in.Metadata,
 		Status:    consts.StatusEnabled,
@@ -209,20 +191,6 @@ func (s *sSysMenu) Update(ctx context.Context, in *systemdto.MenuUpdateInp) erro
 				if !exists {
 					return errs.New(ierrs.ErrSysMenuParentNotFound)
 				}
-			}
-		}
-
-		// 检查权限编码是否重复
-		if in.AuthCode != nil && *in.AuthCode != "" {
-			exists, err := dao.SysMenu.Ctx(ctx).
-				Where(dao.SysMenu.Columns().AuthCode, *in.AuthCode).
-				WhereNot(dao.SysMenu.Columns().Id, in.Id).
-				Exist()
-			if err != nil {
-				return errs.Wrap(ierrs.ErrSysMenuAuthCodeCheckFailed, err)
-			}
-			if exists {
-				return errs.New(ierrs.ErrSysMenuAuthCodeExists)
 			}
 		}
 
@@ -320,8 +288,29 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 
 	// 提取角色ID列表
 	roleIds := make([]string, 0, len(userRoles))
+	roleIdSet := make(map[string]struct{}, len(userRoles))
 	for _, ur := range userRoles {
+		if ur == nil || ur.RoleId == "" {
+			continue
+		}
+		if _, ok := roleIdSet[ur.RoleId]; ok {
+			continue
+		}
+		roleIdSet[ur.RoleId] = struct{}{}
 		roleIds = append(roleIds, ur.RoleId)
+	}
+
+	// 使用角色继承后的有效角色集合做菜单过滤。
+	allRoles, err := service.SysRole().GetAllRolesByIds(ctx, roleIds)
+	if err != nil {
+		return nil, errs.Wrap(ierrs.ErrSysMenuUserRolesQueryFailed, err)
+	}
+	roleIds = roleIds[:0]
+	for _, role := range allRoles {
+		if role == nil || role.Id == "" {
+			continue
+		}
+		roleIds = append(roleIds, role.Id)
 	}
 
 	// 获取角色关联的菜单ID
@@ -348,12 +337,11 @@ func (s *sSysMenu) GetUserMenuTree(ctx context.Context, userId string) ([]*syste
 		menuIds = append(menuIds, menuId)
 	}
 
-	// 查询菜单信息（排除按钮类型）
+	// 查询菜单信息
 	var menus []*entity.SysMenu
 	err = dao.SysMenu.Ctx(ctx).
 		WhereIn(dao.SysMenu.Columns().Id, menuIds).
 		Where(dao.SysMenu.Columns().Status, consts.StatusEnabled).
-		WhereNot(dao.SysMenu.Columns().Type, "button").
 		Order(dao.SysMenu.Columns().Sort + " ASC").
 		Scan(&menus)
 	if err != nil {
@@ -402,6 +390,9 @@ func (s *sSysMenu) buildMenuTree(menus []*entity.SysMenu) []*systemdto.MenuTreeN
 	// 先转换为 map
 	nodeMap := make(map[string]*systemdto.MenuTreeNode, len(menus))
 	for _, menu := range menus {
+		if menu == nil {
+			continue
+		}
 		nodeMap[menu.Id] = &systemdto.MenuTreeNode{
 			Id:        menu.Id,
 			ParentId:  tree.NormalizePid(menu.Pid),
@@ -409,7 +400,6 @@ func (s *sSysMenu) buildMenuTree(menus []*entity.SysMenu) []*systemdto.MenuTreeN
 			Type:      menu.Type,
 			Path:      menu.Path,
 			Component: menu.Component,
-			AuthCode:  menu.AuthCode,
 			Sort:      menu.Sort,
 			Status:    menu.Status,
 			Metadata:  menu.Metadata,
@@ -427,6 +417,7 @@ func (s *sSysMenu) buildMenuTree(menus []*entity.SysMenu) []*systemdto.MenuTreeN
 		}
 	}
 
+	sortMenuNodes(roots)
 	return roots
 }
 
@@ -493,6 +484,20 @@ func (s *sSysMenu) fillAncestors(ctx context.Context, menus []*entity.SysMenu) (
 	}
 
 	return menus, nil
+}
+
+func sortMenuNodes(nodes []*systemdto.MenuTreeNode) {
+	sort.SliceStable(nodes, func(i, j int) bool {
+		if nodes[i].Sort == nodes[j].Sort {
+			return nodes[i].Name < nodes[j].Name
+		}
+		return nodes[i].Sort < nodes[j].Sort
+	})
+	for _, node := range nodes {
+		if len(node.Children) > 0 {
+			sortMenuNodes(node.Children)
+		}
+	}
 }
 
 // isDescendant 检查 targetId 是否是 ancestorId 的子孙菜单

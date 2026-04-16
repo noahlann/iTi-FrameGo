@@ -24,8 +24,8 @@ type SysDictTypeColumns struct {
 	Id        string // 主键ID
 	Name      string // 类型名称
 	Code      string // 类型编码
-	I18nKey   string // 国际化键
 	Desc      string // 描述
+	I18NKey   string // 多语言key
 	Sort      string // 排序
 	Status    string // 状态：0-禁用 1-启用
 	CreatedAt string // 创建时间
@@ -39,8 +39,8 @@ var sysDictTypeColumns = SysDictTypeColumns{
 	Id:        "id",
 	Name:      "name",
 	Code:      "code",
-	I18nKey:   "i18n_key",
 	Desc:      "desc",
+	I18NKey:   "i18n_key",
 	Sort:      "sort",
 	Status:    "status",
 	CreatedAt: "created_at",

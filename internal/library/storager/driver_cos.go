@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"iTi-FrameGo/internal/model"
@@ -113,9 +114,39 @@ func (d *CosDriver) InitiateMultipartUpload(ctx context.Context, objectKey strin
 	}
 
 	return &MultipartUpload{
-		UploadId:  d.encodeUploadId(result.UploadID, objectKey),
-		ObjectKey: objectKey,
+		UploadId:       d.encodeUploadId(result.UploadID, objectKey),
+		ObjectKey:      objectKey,
+		ProviderUpload: result.UploadID,
 	}, nil
+}
+
+func (d *CosDriver) CreateDirectMultipartUpload(
+	ctx context.Context,
+	objectKey string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	managed, err := d.InitiateMultipartUpload(ctx, objectKey, opts...)
+	if err != nil {
+		return nil, err
+	}
+	directUpload, buildErr := d.buildDirectMultipartUpload(ctx, managed.UploadId, partSize, totalParts)
+	if buildErr != nil {
+		_ = d.AbortMultipartUpload(ctx, managed.UploadId)
+		return nil, buildErr
+	}
+	return directUpload, nil
+}
+
+func (d *CosDriver) ResumeDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	return d.buildDirectMultipartUpload(ctx, uploadId, partSize, totalParts)
 }
 
 // UploadPart 上传分片
@@ -137,22 +168,29 @@ func (d *CosDriver) UploadPart(ctx context.Context, uploadId string, partNumber 
 // ListParts 列出已上传的分片
 func (d *CosDriver) ListParts(ctx context.Context, uploadId string) ([]UploadPartResult, error) {
 	cosUploadId, objectKey := d.decodeUploadId(uploadId)
-
-	result, _, err := d.client.Object.ListParts(ctx, objectKey, cosUploadId, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	parts := make([]UploadPartResult, 0, len(result.Parts))
-	for _, p := range result.Parts {
-		parts = append(parts, UploadPartResult{
-			PartNumber: p.PartNumber,
-			ETag:       p.ETag,
-			Size:       int64(p.Size),
+	parts := make([]UploadPartResult, 0)
+	partNumberMarker := ""
+	for {
+		result, _, err := d.client.Object.ListParts(ctx, objectKey, cosUploadId, &cos.ObjectListPartsOptions{
+			MaxParts:         "1000",
+			PartNumberMarker: partNumberMarker,
 		})
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range result.Parts {
+			parts = append(parts, UploadPartResult{
+				PartNumber: p.PartNumber,
+				ETag:       p.ETag,
+				Size:       int64(p.Size),
+			})
+		}
+		if !result.IsTruncated || result.NextPartNumberMarker == "" || result.NextPartNumberMarker == partNumberMarker {
+			break
+		}
+		partNumberMarker = result.NextPartNumberMarker
 	}
-
-	return parts, nil
+	return sortPartsByNumber(parts), nil
 }
 
 // CompleteMultipartUpload 完成分片上传
@@ -196,4 +234,51 @@ func (d *CosDriver) decodeUploadId(uploadId string) (cosUploadId, objectKey stri
 		}
 	}
 	return uploadId, ""
+}
+
+func (d *CosDriver) buildDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+) (*DirectMultipartUpload, error) {
+	if totalParts <= 0 {
+		totalParts = 1
+	}
+	uploadID, objectKey := d.decodeUploadId(uploadId)
+	uploadURLs := make([]string, 0, totalParts)
+	for partNumber := 1; partNumber <= totalParts; partNumber++ {
+		query := url.Values{}
+		query.Set("partNumber", strconv.Itoa(partNumber))
+		query.Set("uploadId", uploadID)
+		presignedURL, signErr := d.client.Object.GetPresignedURL(
+			ctx,
+			http.MethodPut,
+			objectKey,
+			d.config.CosSecretId,
+			d.config.CosSecretKey,
+			time.Hour,
+			&cos.PresignedURLOptions{Query: &query},
+		)
+		if signErr != nil {
+			return nil, signErr
+		}
+		uploadURLs = append(uploadURLs, presignedURL.String())
+	}
+	uploadedParts, err := d.ListParts(ctx, uploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &DirectMultipartUpload{
+		UploadId:       uploadId,
+		ObjectKey:      objectKey,
+		Provider:       DriverCos,
+		ProviderUpload: uploadID,
+		ChunkSize:      partSize,
+		TotalParts:     totalParts,
+		UploadURLs:     uploadURLs,
+		Headers:        map[string]string{},
+		Credential:     map[string]any{},
+		UploadedParts:  uploadedParts,
+	}, nil
 }

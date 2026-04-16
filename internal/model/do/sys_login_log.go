@@ -19,6 +19,12 @@ type SysLoginLog struct {
 	LoginIp         any         // 登录IP
 	LoginAt         *gtime.Time // 登录时间
 	Subject         any         // 登录主体（用户名、手机号、邮箱等）
+	LoginMethod     any         // 登录方式
+	PrimaryFactor   any         // 主认证因子
+	ProviderKey     any         // 社交提供商标识
+	Device          any         // 登录设备
+	RiskLevel       any         // 风险等级
+	ChallengeResult any         // 挑战结果
 	ProvinceId      any         // 省
 	CityId          any         // 市
 	AreaId          any         // 区/县

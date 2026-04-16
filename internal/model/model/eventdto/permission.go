@@ -14,8 +14,34 @@ type RolePermissionPayload struct {
 
 // RoleResourceItem 角色资源项
 type RoleResourceItem struct {
-	ResourceCode string         `json:"resourceCode"` // 资源代码
-	Condition    map[string]any `json:"condition"`    // 条件表达式
+	ResourceCode  string         `json:"resourceCode"`  // 资源代码
+	Effect        string         `json:"effect"`        // 授权效果
+	ConditionExpr string         `json:"conditionExpr"` // CEL表达式
+	ScopeMode     string         `json:"scopeMode"`     // 数据范围模式
+	ScopeValue    map[string]any `json:"scopeValue"`    // 数据范围扩展值
+}
+
+// RoleMenusChangedPayload 角色菜单变更载荷
+type RoleMenusChangedPayload struct {
+	RoleId       string                 `json:"roleId"`
+	RoleCode     string                 `json:"roleCode"`
+	RoleName     string                 `json:"roleName"`
+	MenuIds      []string               `json:"menuIds"`
+	OperatorId   string                 `json:"operatorId"`
+	OperatorName string                 `json:"operatorName"`
+	Extra        map[string]interface{} `json:"extra"`
+}
+
+// RoleDataScopeChangedPayload 角色数据范围变更载荷
+type RoleDataScopeChangedPayload struct {
+	RoleId         string                 `json:"roleId"`
+	RoleCode       string                 `json:"roleCode"`
+	RoleName       string                 `json:"roleName"`
+	DataScope      string                 `json:"dataScope"`
+	DataScopeValue map[string]any         `json:"dataScopeValue"`
+	OperatorId     string                 `json:"operatorId"`
+	OperatorName   string                 `json:"operatorName"`
+	Extra          map[string]interface{} `json:"extra"`
 }
 
 // RoleCreatedPayload 角色创建载荷
@@ -54,4 +80,3 @@ type UserRoleChangedPayload struct {
 	OperatorName string                 `json:"operatorName"` // 操作人名称
 	Extra        map[string]interface{} `json:"extra"`        // 额外信息
 }
-

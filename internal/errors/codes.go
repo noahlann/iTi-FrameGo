@@ -43,7 +43,7 @@ const (
 	CodeNosObjectIdentifierRequired = 10201
 	CodeNosObjectInfoRequired       = 10202
 	CodeNosObjectNotFound           = 10203
-	CodeNosContentRequired          = 10204
+	CodeNosFileRequired             = 10204
 	CodeNosThumbnailUnsupported     = 10205
 	CodeNosThumbnailGenerateFail    = 10206
 	CodeNosShareNotFound            = 10207
@@ -61,6 +61,8 @@ const (
 	CodeNosStorageOperationFailed   = 10219
 	CodeNosParameterInvalid         = 10220
 	CodeNosBlobNotFound             = 10221
+	CodeNosAccessDenied             = 10222
+	CodeNosHashMismatch             = 10223
 )
 const (
 	// SysArea 异常段：10301~10400（预留）
@@ -117,8 +119,6 @@ const (
 
 const (
 	// SysMenu 异常段：10901~11000（预留）
-	CodeSysMenuAuthCodeCheckFailed      = 10901
-	CodeSysMenuAuthCodeExists           = 10916
 	CodeSysMenuCheckFailed              = 10902
 	CodeSysMenuChildrenCheckFailed      = 10903
 	CodeSysMenuChildrenExists           = 10919
@@ -287,10 +287,21 @@ const (
 
 const (
 	// Auth 异常段：11701~11800（预留）
-	CodeAuthConfigGetFailed  = 11701
-	CodeAuthLoginFailed      = 11702
-	CodeAuthSessionGetFailed = 11703
-	CodeAuthUserLoadFailed   = 11704
+	CodeAuthConfigGetFailed         = 11701
+	CodeAuthLoginFailed             = 11702
+	CodeAuthSessionGetFailed        = 11703
+	CodeAuthUserLoadFailed          = 11704
+	CodeAuthActivationRequired      = 11705
+	CodeAuthMFAVerifyRequired       = 11706
+	CodeAuthMFACodeInvalid          = 11707
+	CodeAuthMFATokenInvalid         = 11708
+	CodeAuthProofInvalid            = 11709
+	CodeAuthProofExpired            = 11710
+	CodeAuthVerificationRequired    = 11711
+	CodeAuthSocialProviderInvalid   = 11712
+	CodeAuthSocialBindRequired      = 11713
+	CodeAuthPasskeyNotReady         = 11714
+	CodeAuthRecoveryRequestRequired = 11715
 )
 
 const (

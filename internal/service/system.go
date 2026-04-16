@@ -70,25 +70,15 @@ type (
 		VerifyRequest(r *ghttp.Request) (err error)
 	}
 	ISysConfig interface {
-		// ListOrPage 配置列表或分页
 		ListOrPage(ctx context.Context, in *systemdto.ConfigListInp) (*systemdto.ConfigListModel, int, error)
-		// Detail 配置详情
 		Detail(ctx context.Context, in *systemdto.ConfigDetailInp) (*systemdto.ConfigItem, error)
-		// Create 创建配置
 		Create(ctx context.Context, in *systemdto.ConfigCreateInp) error
-		// Update 更新配置
 		Update(ctx context.Context, in *systemdto.ConfigUpdateInp) error
-		// Delete 删除配置
 		Delete(ctx context.Context, in *systemdto.ConfigDeleteInp) error
-		// Reset 重置为默认值
 		Reset(ctx context.Context, in *systemdto.ConfigResetInp) error
-		// GroupList 获取配置分组列表
 		GroupList(ctx context.Context) (*systemdto.ConfigGroupListModel, error)
-		// GetConfigByGroup 获取指定分组的配置（返回 Map）
 		GetConfigByGroup(ctx context.Context, in *systemdto.GetConfigInp) (*systemdto.GetConfigModel, error)
-		// UpdateByGroup 按分组更新配置
 		UpdateByGroup(ctx context.Context, in *systemdto.UpdateConfigInp) error
-		// SyncConfig 同步配置（发布事件，触发缓存更新）
 		SyncConfig(ctx context.Context, groups ...string) error
 	}
 	ISysDept interface {
@@ -279,10 +269,15 @@ type (
 		ListOrPage(ctx context.Context, in *systemdto.RoleQueryInp) (list []*entity.SysRole, totalCount int, err error)
 		// Detail 获取角色详情
 		Detail(ctx context.Context, id string) (res *systemdto.RoleDetailModel, err error)
+		// AuthorizationDetail 获取角色授权详情
+		AuthorizationDetail(ctx context.Context, id string) (res *systemdto.RoleAuthorizationDetailModel, err error)
 		// Create 创建角色
 		Create(ctx context.Context, in *systemdto.RoleCreateInp) error
 		// Update 更新角色
 		Update(ctx context.Context, in *systemdto.RoleUpdateInp) error
+		UpdateMenus(ctx context.Context, in *systemdto.RoleMenusUpdateInp) error
+		UpdateDataScope(ctx context.Context, in *systemdto.RoleDataScopeUpdateInp) error
+		UpdateResourceGrants(ctx context.Context, in *systemdto.RoleResourceGrantsUpdateInp) error
 		// Delete 删除角色
 		Delete(ctx context.Context, ids []string) error
 		// Status 更新角色状态
@@ -305,37 +300,6 @@ type (
 		GetRoleTreeByParentId(ctx context.Context, parentId string) ([]*tree.Node, error)
 		// GetRoleAncestors 获取角色的所有祖先（面包屑导航）
 		GetRoleAncestors(ctx context.Context, roleId string) ([]*entity.SysRole, error)
-	}
-	ISysUser interface {
-		// UpdateRoleResources 更新角色权限（业务表）
-		// 通过事件驱动机制同步到 Casbin 策略表
-		// 注意：需要先创建 sys_role_resource 表并运行 gf gen dao 生成代码
-		UpdateRoleResources(ctx context.Context, roleId string, resources []struct {
-			ResourceCode string         `json:"resourceCode"`
-			Condition    map[string]any `json:"condition"`
-		}) error
-		// GetRoleResources 获取角色权限列表
-		// 注意：需要先创建 sys_role_resource 表并运行 gf gen dao 生成代码
-		GetRoleResources(ctx context.Context, roleId string) ([]entity.SysRoleResource, error)
-		CheckDuplicated(ctx context.Context, user *systemdto.UserCheckDuplicatedInp) (err error)
-		Create(ctx context.Context, in *systemdto.UserCreateInp) (err error)
-		Update(ctx context.Context, in *systemdto.UserUpdateInp) (err error)
-		ListOrPage(ctx context.Context, in *systemdto.SysUserQueryInp) (res *systemdto.UserListModel, totalCount int, err error)
-		Delete(ctx context.Context, in *basedto.IdsInp) (err error)
-		// 重置或修改密码
-		ResetOrModifyPassword(ctx context.Context, in *apidto.ResetOrModifyPasswordInp) (newPassword string, err error)
-		BindPhone(ctx context.Context, in *apidto.PhoneCodeInp) (err error)
-		BindEmail(ctx context.Context, in *apidto.EmailCodeInp) (err error)
-		BindSocial(ctx context.Context, in *apidto.BindSocialInp) (err error)
-		UnbindSocial(ctx context.Context, in *apidto.UnbindSocialInp) (err error)
-		// 获取完整用户信息
-		GetFullUser(ctx context.Context, userOrId any, options ...model.FullUserOption) (ret *model.FullUserModel, err error)
-		// 更新用户角色关联
-		UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
-		// 更新用户部门关联
-		UpdateUserDepts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
-		// 更新用户岗位关联
-		UpdateUserPosts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
 	}
 	ISysScheduler interface {
 		ListOrPage(ctx context.Context, in *systemdto.SchedulerTaskQueryInp) (*systemdto.SchedulerTaskListModel, int, error)
@@ -373,6 +337,58 @@ type (
 		Detail(ctx context.Context, in *basedto.IdInp) (res *entity.SysSmsLog, err error)
 		// 获取列表
 		ListOrPage(ctx context.Context, in *systemdto.SmsLogQueryInp) (list []*entity.SysSmsLog, totalCount int, err error)
+	}
+	ISysUser interface {
+		CheckDuplicated(ctx context.Context, user *systemdto.UserCheckDuplicatedInp) (err error)
+		Create(ctx context.Context, in *systemdto.UserCreateInp) (err error)
+		Update(ctx context.Context, in *systemdto.UserUpdateInp) (err error)
+		ListOrPage(ctx context.Context, in *systemdto.SysUserQueryInp) (res *systemdto.UserListModel, totalCount int, err error)
+		Delete(ctx context.Context, in *basedto.IdsInp) (err error)
+		// 重置或修改密码
+		ResetOrModifyPassword(ctx context.Context, in *apidto.ResetOrModifyPasswordInp) (newPassword string, err error)
+		// 获取完整用户信息
+		GetFullUser(ctx context.Context, userOrId any, options ...model.FullUserOption) (ret *model.FullUserModel, err error)
+		// 更新用户角色关联
+		UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
+		// 更新用户部门关联
+		UpdateUserDepts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
+		// 更新用户岗位关联
+		UpdateUserPosts(ctx context.Context, tx gdb.TX, userId string, ids []string) (err error)
+		TotpSetup(ctx context.Context, in *apidto.SecurityTotpSetupInp) (res *apidto.SecurityTotpSetupModel, err error)
+		TotpConfirm(ctx context.Context, in *apidto.SecurityTotpConfirmInp) (codes []string, err error)
+		TotpDisable(ctx context.Context, in *apidto.SecurityTotpDisableInp) (err error)
+		RegenerateRecoveryCodes(ctx context.Context, in *apidto.SecurityRecoveryCodesRegenerateInp) (codes []string, err error)
+		PasskeyRegisterOptions(ctx context.Context, in *apidto.SecurityPasskeyRegisterOptionsInp) (res *apidto.SecurityPasskeyOptionsModel, err error)
+		PasskeyRegisterVerify(ctx context.Context, in *apidto.SecurityPasskeyRegisterVerifyInp) (err error)
+		PasskeyDelete(ctx context.Context, in *apidto.SecurityPasskeyDeleteInp) (err error)
+		SettingsOverview(ctx context.Context) (*apidto.UserSettingsOverviewModel, error)
+		SocialProviderList(ctx context.Context) ([]*apidto.UserSettingsSocialProviderModel, error)
+		UpdateSettingsProfile(ctx context.Context, in *apidto.UserSettingsProfileUpdateInp) error
+		ChangeOwnUsername(ctx context.Context, in *apidto.UserSettingsUsernameChangeInp) error
+		SendPhoneCode(ctx context.Context, in *apidto.UserSettingsPhoneCodeSendInp) error
+		UpdateOwnPhone(ctx context.Context, in *apidto.UserSettingsPhoneUpdateInp) error
+		SendEmailCode(ctx context.Context, in *apidto.UserSettingsEmailCodeSendInp) error
+		UpdateOwnEmail(ctx context.Context, in *apidto.UserSettingsEmailUpdateInp) error
+		StartPhoneChange(ctx context.Context, in *apidto.UserSettingsPhoneStartInp) error
+		ConfirmPhoneChange(ctx context.Context, in *apidto.UserSettingsPhoneConfirmInp) error
+		StartPhoneUnbind(ctx context.Context, in *apidto.UserSettingsPhoneUnbindStartInp) error
+		DeleteOwnPhone(ctx context.Context, in *apidto.UserSettingsPhoneDeleteInp) error
+		StartEmailChange(ctx context.Context, in *apidto.UserSettingsEmailStartInp) error
+		ConfirmEmailChange(ctx context.Context, in *apidto.UserSettingsEmailConfirmInp) error
+		StartEmailUnbind(ctx context.Context, in *apidto.UserSettingsEmailUnbindStartInp) error
+		DeleteOwnEmail(ctx context.Context, in *apidto.UserSettingsEmailDeleteInp) error
+		SocialBindStart(ctx context.Context, in *apidto.UserSettingsSocialBindStartInp) (*apidto.UserSettingsSocialBindStartModel, error)
+		SocialBindComplete(ctx context.Context, in *apidto.UserSettingsSocialBindCompleteInp) error
+		SecurityUnbindSocialV2(ctx context.Context, in *apidto.UserSettingsSocialUnbindInp) error
+		UpdateLoginPreferences(ctx context.Context, in *apidto.UserSettingsLoginPreferencesUpdateInp) ([]string, error)
+		ChangeOwnPassword(ctx context.Context, in *apidto.UserSettingsPasswordChangeInp) error
+		PasskeyUpdate(ctx context.Context, in *apidto.UserSettingsPasskeyUpdateInp) error
+		RequestAccountClosure(ctx context.Context, in *apidto.UserSettingsAccountClosureRequestInp) (*apidto.UserSettingsClosureModel, error)
+		SettingsAttributes(ctx context.Context) ([]*apidto.UserSettingsAttributeGroupModel, error)
+		UpdateSettingsAttribute(ctx context.Context, in *apidto.UserSettingsAttributeUpdateInp) error
+		SettingsAuditLoginPage(ctx context.Context, in *apidto.UserSettingsLoginAuditPageInp) (list []*apidto.UserSettingsLoginAuditRecordModel, total int, err error)
+		StartOperationVerification(ctx context.Context, in *apidto.VerificationOperationStartInp) (*apidto.VerificationOperationStartModel, error)
+		VerifyOperation(ctx context.Context, in *apidto.VerificationOperationVerifyInp) (*apidto.VerificationOperationVerifyModel, error)
 	}
 	ISysUserAttribute interface {
 		// ListOrPage 获取用户属性列表或分页（按分组查询）
@@ -414,10 +430,10 @@ var (
 	localSysPost          ISysPost
 	localSysResource      ISysResource
 	localSysRole          ISysRole
-	localSysUser          ISysUser
 	localSysScheduler     ISysScheduler
 	localSysSms           ISysSms
 	localSysSmsLog        ISysSmsLog
+	localSysUser          ISysUser
 	localSysUserAttribute ISysUserAttribute
 )
 
@@ -586,17 +602,6 @@ func RegisterSysRole(i ISysRole) {
 	localSysRole = i
 }
 
-func SysUser() ISysUser {
-	if localSysUser == nil {
-		panic("implement not found for interface ISysUser, forgot register?")
-	}
-	return localSysUser
-}
-
-func RegisterSysUser(i ISysUser) {
-	localSysUser = i
-}
-
 func SysScheduler() ISysScheduler {
 	if localSysScheduler == nil {
 		panic("implement not found for interface ISysScheduler, forgot register?")
@@ -628,6 +633,17 @@ func SysSmsLog() ISysSmsLog {
 
 func RegisterSysSmsLog(i ISysSmsLog) {
 	localSysSmsLog = i
+}
+
+func SysUser() ISysUser {
+	if localSysUser == nil {
+		panic("implement not found for interface ISysUser, forgot register?")
+	}
+	return localSysUser
+}
+
+func RegisterSysUser(i ISysUser) {
+	localSysUser = i
 }
 
 func SysUserAttribute() ISysUserAttribute {

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"io"
 	"mime/multipart"
 
 	"iTi-FrameGo/internal/model/entity"
@@ -12,9 +13,13 @@ import (
 type (
 	INos interface {
 		UploadObjects(ctx context.Context, files []*multipart.FileHeader, in *commondto.NosObjectUploadInp) (*commondto.NosObjectUploadModel, error)
+		PreflightObjectUpload(ctx context.Context, in *commondto.NosObjectPreflightInp) (*commondto.NosObjectPreflightModel, error)
 		OverwriteObject(ctx context.Context, objectId string, content *multipart.FileHeader) (*commondto.NosObjectUploadItem, error)
 		InitiateMultipart(ctx context.Context, in *commondto.NosMultipartInitiateInp) (*commondto.NosMultipartInitiateModel, error)
-		UploadMultipartPart(ctx context.Context, in *commondto.NosMultipartUploadPartInp, content []byte) (*commondto.NosMultipartUploadPartModel, error)
+		UploadSessionContent(ctx context.Context, uploadId string, content *multipart.FileHeader) (*commondto.NosMultipartCompleteModel, error)
+		UploadSessionContentStream(ctx context.Context, uploadId string, reader io.Reader, size int64, contentType string) (*commondto.NosMultipartCompleteModel, error)
+		UploadMultipartPart(ctx context.Context, in *commondto.NosMultipartUploadPartInp, content *multipart.FileHeader) (*commondto.NosMultipartUploadPartModel, error)
+		UploadMultipartPartStream(ctx context.Context, in *commondto.NosMultipartUploadPartInp, reader io.Reader, size int64) (*commondto.NosMultipartUploadPartModel, error)
 		GetMultipartProgress(ctx context.Context, uploadId string) (any, error)
 		CompleteMultipart(ctx context.Context, in *commondto.NosMultipartCompleteInp) (*commondto.NosMultipartCompleteModel, error)
 		AbortMultipart(ctx context.Context, uploadId string) error

@@ -112,7 +112,7 @@ func (s *sSysUser) UpdateUserRoles(ctx context.Context, tx gdb.TX, userId string
 			go func() {
 				// 使用新的上下文，避免事务上下文被取消
 				bgCtx := context.Background()
-				if err := event.PublishAsync(consts.EventUserRoleChanged, payload, event.WithContext(bgCtx)); err != nil {
+				if err := event.PublishAsync(consts.EventUserRolesChanged, payload, event.WithContext(bgCtx)); err != nil {
 					g.Log().Errorf(bgCtx, "发布用户角色变更事件失败: userId=%s, error=%v", userId, err)
 				}
 			}()

@@ -62,3 +62,21 @@ type StorageDriver interface {
 	// 清理分片文件和资源
 	AbortMultipartUpload(ctx context.Context, uploadId string) error
 }
+
+// DirectMultipartDriver 支持“服务端建会话、前端直传 provider multipart”。
+type DirectMultipartDriver interface {
+	CreateDirectMultipartUpload(
+		ctx context.Context,
+		objectKey string,
+		partSize int64,
+		totalParts int,
+		opts ...PutOption,
+	) (*DirectMultipartUpload, error)
+	ResumeDirectMultipartUpload(
+		ctx context.Context,
+		uploadId string,
+		partSize int64,
+		totalParts int,
+		opts ...PutOption,
+	) (*DirectMultipartUpload, error)
+}

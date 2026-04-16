@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 
+	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/utility/types"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,6 +17,7 @@ import (
 // 用于配置分组自动初始化时生成数据库记录
 type DefaultConfigItem struct {
 	Key          string
+	LegacyKey    string
 	DefaultValue string
 	Type         string
 }
@@ -229,34 +231,9 @@ func ExtractDefaultConfigItemsFromStruct(ctx context.Context, ptr any) ([]Defaul
 	}
 
 	items := make([]DefaultConfigItem, 0)
-	for i := 0; i < rt.NumField(); i++ {
-		fieldType := rt.Field(i)
-
-		if !fieldType.IsExported() {
-			continue
-		}
-
-		jsonTag := fieldType.Tag.Get("json")
-		if jsonTag == "" || jsonTag == "-" {
-			continue
-		}
-		key := strings.Split(jsonTag, ",")[0]
-
-		defaultValue, hasDefault := fieldType.Tag.Lookup("d")
-		if !hasDefault {
-			defaultValue, hasDefault = fieldType.Tag.Lookup("default")
-		}
-		if !hasDefault {
-			continue
-		}
-
-		items = append(items, DefaultConfigItem{
-			Key:          key,
-			DefaultValue: defaultValue,
-			Type:         types.Detect(reflect.Zero(fieldType.Type).Interface()),
-		})
+	if err := extractDefaultConfigItems(rt, "", &items); err != nil {
+		return nil, err
 	}
-
 	return items, nil
 }
 
@@ -274,4 +251,113 @@ func ExtractDefaultsFromStruct(ctx context.Context, ptr any) (map[string]string,
 	}
 
 	return result, nil
+}
+
+func extractDefaultConfigItems(rt reflect.Type, prefix string, items *[]DefaultConfigItem) error {
+	for i := 0; i < rt.NumField(); i++ {
+		field := rt.Field(i)
+		if !field.IsExported() {
+			continue
+		}
+
+		fieldType := field.Type
+		for fieldType.Kind() == reflect.Pointer {
+			fieldType = fieldType.Elem()
+		}
+
+		jsonTag := strings.Split(field.Tag.Get("json"), ",")[0]
+		if jsonTag == "-" {
+			continue
+		}
+		if jsonTag == "" {
+			jsonTag = field.Name
+		}
+
+		currentPath := jsonTag
+		if prefix != "" {
+			currentPath = prefix + "." + jsonTag
+		}
+
+		if isRecursiveStructField(field) {
+			if err := extractDefaultConfigItems(fieldType, currentPath, items); err != nil {
+				return err
+			}
+			continue
+		}
+
+		itemType := detectFieldType(field.Type)
+		defaultValue, hasDefault := field.Tag.Lookup("d")
+		if !hasDefault {
+			defaultValue, hasDefault = field.Tag.Lookup("default")
+		}
+		if !hasDefault {
+			defaultValue = zeroValueString(field.Type, itemType)
+		}
+
+		legacyKey := field.Tag.Get("legacy")
+		if legacyKey == "" {
+			legacyKey = currentPath
+		}
+
+		*items = append(*items, DefaultConfigItem{
+			Key:          currentPath,
+			LegacyKey:    legacyKey,
+			DefaultValue: defaultValue,
+			Type:         itemType,
+		})
+	}
+	return nil
+}
+
+func isRecursiveStructField(field reflect.StructField) bool {
+	fieldType := field.Type
+	if fieldType.Kind() == reflect.Pointer {
+		fieldType = fieldType.Elem()
+	}
+	if fieldType.Kind() != reflect.Struct {
+		return false
+	}
+	return true
+}
+
+func detectFieldType(fieldType reflect.Type) string {
+	for fieldType.Kind() == reflect.Pointer {
+		fieldType = fieldType.Elem()
+	}
+
+	if fieldType.Kind() == reflect.Slice {
+		elemType := fieldType.Elem()
+		for elemType.Kind() == reflect.Pointer {
+			elemType = elemType.Elem()
+		}
+		if elemType.Kind() == reflect.Struct {
+			return consts.TypeJSONArray
+		}
+	}
+
+	return types.Detect(reflect.Zero(fieldType).Interface())
+}
+
+func zeroValueString(fieldType reflect.Type, typeName string) string {
+	for fieldType.Kind() == reflect.Pointer {
+		fieldType = fieldType.Elem()
+	}
+
+	switch typeName {
+	case consts.TypeJSONArray, consts.TypeSliceString, consts.TypeSliceInt, consts.TypeSliceInt64:
+		return "[]"
+	}
+
+	switch fieldType.Kind() {
+	case reflect.Bool:
+		return "false"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return "0"
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "0"
+	case reflect.Float32, reflect.Float64:
+		return "0"
+	default:
+		return ""
+	}
 }

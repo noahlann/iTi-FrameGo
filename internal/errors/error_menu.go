@@ -4,8 +4,6 @@ import "github.com/gogf/gf/v2/errors/gcode"
 
 // SysMenu异常
 var (
-	ErrSysMenuAuthCodeCheckFailed      = gcode.New(CodeSysMenuAuthCodeCheckFailed, "sys.menu.auth_code.check.failed", nil)
-	ErrSysMenuAuthCodeExists           = gcode.New(CodeSysMenuAuthCodeExists, "sys.menu.auth_code.exists", nil)
 	ErrSysMenuCheckFailed              = gcode.New(CodeSysMenuCheckFailed, "sys.menu.check.failed", nil)
 	ErrSysMenuChildrenCheckFailed      = gcode.New(CodeSysMenuChildrenCheckFailed, "sys.menu.children.check.failed", nil)
 	ErrSysMenuChildrenExists           = gcode.New(CodeSysMenuChildrenExists, "sys.menu.children.exists", nil)

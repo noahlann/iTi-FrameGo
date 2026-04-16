@@ -2,26 +2,56 @@ package storager
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/os/gcache"
 )
 
-// multipartState 分片上传内部状态
-type multipartState struct {
-	driverUploadId string             // 驱动级上传 ID
-	driverName     string             // 分片写入驱动名称
-	targetDriver   string             // 完成阶段目标驱动（local_spool 模式使用）
-	mode           string             // 分片模式: native/local_spool
-	spoolFilePath  string             // local_spool 合并后的本地临时文件路径
-	objectKey      string             // 目标对象键
-	totalParts     int                // 总分片数
-	uploadedParts  []UploadPartResult // 已上传分片
-	createdAt      int64              // 创建时间（Unix秒）
+type multipartLifecycleState string
+
+const (
+	multipartLifecycleInitiated  multipartLifecycleState = "initiated"
+	multipartLifecycleUploading  multipartLifecycleState = "uploading"
+	multipartLifecycleCompleting multipartLifecycleState = "completing"
+	multipartLifecycleCompleted  multipartLifecycleState = "completed"
+	multipartLifecycleAborting   multipartLifecycleState = "aborting"
+	multipartLifecycleAborted    multipartLifecycleState = "aborted"
+)
+
+type multipartPartStatus string
+
+const (
+	multipartPartUploading multipartPartStatus = "uploading"
+	multipartPartUploaded  multipartPartStatus = "uploaded"
+)
+
+type multipartPartState struct {
+	fingerprint string
+	size        int64
+	status      multipartPartStatus
+	result      UploadPartResult
 }
 
-// newMultipartState 创建分片上传状态
-func newMultipartState(driverUploadId, driverName, targetDriver, mode, objectKey string, totalParts int) *multipartState {
+// multipartState 分片上传内部状态
+type multipartState struct {
+	mu             sync.RWMutex
+	driverUploadId string
+	driverName     string
+	targetDriver   string
+	mode           string
+	spoolFilePath  string
+	objectKey      string
+	totalParts     int
+	plan           UploadExecutionPlan
+	lifecycle      multipartLifecycleState
+	parts          map[int]*multipartPartState
+	createdAt      int64
+	updatedAt      int64
+}
+
+func newMultipartState(driverUploadId, driverName, targetDriver, mode, objectKey string, totalParts int, plan UploadExecutionPlan) *multipartState {
+	now := time.Now().Unix()
 	return &multipartState{
 		driverUploadId: driverUploadId,
 		driverName:     driverName,
@@ -29,61 +59,283 @@ func newMultipartState(driverUploadId, driverName, targetDriver, mode, objectKey
 		mode:           mode,
 		objectKey:      objectKey,
 		totalParts:     totalParts,
-		uploadedParts:  make([]UploadPartResult, 0),
-		createdAt:      time.Now().Unix(),
+		plan:           plan,
+		lifecycle:      multipartLifecycleInitiated,
+		parts:          make(map[int]*multipartPartState, totalParts),
+		createdAt:      now,
+		updatedAt:      now,
 	}
 }
 
-// isPartUploaded 检查分片是否已上传
-func (s *multipartState) isPartUploaded(partNumber int) bool {
-	for _, p := range s.uploadedParts {
-		if p.PartNumber == partNumber {
-			return true
-		}
-	}
-	return false
-}
-
-// calcProgress 计算上传进度 (0-100)
-func (s *multipartState) calcProgress() float64 {
-	if s.totalParts <= 0 {
-		return 0
-	}
-	return float64(len(s.uploadedParts)) / float64(s.totalParts) * 100
-}
-
-// allUploaded 是否全部分片已上传
-func (s *multipartState) allUploaded() bool {
-	return len(s.uploadedParts) >= s.totalParts
-}
-
-// waitParts 获取待上传分片号列表
-func (s *multipartState) waitParts() []int {
-	uploaded := make(map[int]bool, len(s.uploadedParts))
-	for _, p := range s.uploadedParts {
-		uploaded[p.PartNumber] = true
-	}
-
-	var wait []int
-	for i := 1; i <= s.totalParts; i++ {
-		if !uploaded[i] {
-			wait = append(wait, i)
-		}
-	}
-	return wait
-}
-
-// toUploadProgress 转换为外部进度结构
 func (s *multipartState) toUploadProgress(uploadId string) *UploadProgress {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return &UploadProgress{
 		UploadId:      uploadId,
 		ObjectKey:     s.objectKey,
 		Driver:        s.driverName,
+		State:         string(s.lifecycle),
+		Strategy:      s.plan.MultipartStrategy,
 		TotalParts:    s.totalParts,
-		UploadedParts: s.uploadedParts,
-		Progress:      s.calcProgress(),
-		WaitParts:     s.waitParts(),
+		UploadedParts: s.uploadedPartsLocked(),
+		Progress:      s.calcProgressLocked(),
+		WaitParts:     s.waitPartsLocked(),
 	}
+}
+
+func (s *multipartState) statusForPart(partNumber int) (*UploadPartStatus, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	part, ok := s.parts[partNumber]
+	if !ok || part.status != multipartPartUploaded {
+		return nil, false
+	}
+	return s.uploadStatusLocked(part.result), true
+}
+
+func (s *multipartState) beginPartUpload(partNumber int, fingerprint string, size int64) (*UploadPartStatus, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.acceptsPartUploadLocked() {
+		return nil, false, ErrUploadFailed
+	}
+
+	if current, ok := s.parts[partNumber]; ok {
+		if !partMatches(current, fingerprint, size) {
+			return nil, false, ErrUploadFailed
+		}
+		if current.status == multipartPartUploaded {
+			return s.uploadStatusLocked(current.result), false, nil
+		}
+		return nil, false, ErrUploadFailed
+	}
+
+	if s.lifecycle == multipartLifecycleInitiated {
+		s.lifecycle = multipartLifecycleUploading
+	}
+	s.parts[partNumber] = &multipartPartState{
+		fingerprint: fingerprint,
+		size:        size,
+		status:      multipartPartUploading,
+	}
+	s.updatedAt = time.Now().Unix()
+	return nil, true, nil
+}
+
+func (s *multipartState) failPartUpload(partNumber int, fingerprint string, size int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, ok := s.parts[partNumber]
+	if !ok {
+		return
+	}
+	if current.status != multipartPartUploading {
+		return
+	}
+	if !partMatches(current, fingerprint, size) {
+		return
+	}
+	delete(s.parts, partNumber)
+	if len(s.parts) == 0 {
+		s.lifecycle = multipartLifecycleInitiated
+	}
+	s.updatedAt = time.Now().Unix()
+}
+
+func (s *multipartState) markPartUploaded(partNumber int, fingerprint string, part UploadPartResult) *UploadPartStatus {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, ok := s.parts[partNumber]
+	if !ok {
+		current = &multipartPartState{
+			fingerprint: fingerprint,
+			size:        part.Size,
+		}
+		s.parts[partNumber] = current
+	}
+	current.fingerprint = chooseFingerprint(current.fingerprint, fingerprint)
+	current.size = part.Size
+	current.status = multipartPartUploaded
+	current.result = part
+	s.updatedAt = time.Now().Unix()
+
+	return s.uploadStatusLocked(part)
+}
+
+func (s *multipartState) startComplete() ([]CompletePart, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	switch s.lifecycle {
+	case multipartLifecycleCompleted:
+		return nil, ErrUploadFailed
+	case multipartLifecycleAborting, multipartLifecycleAborted:
+		return nil, ErrUploadFailed
+	case multipartLifecycleCompleting:
+		return nil, ErrUploadFailed
+	}
+
+	if waitParts := s.waitPartsLocked(); len(waitParts) > 0 {
+		return nil, ErrMergeFailed
+	}
+	s.lifecycle = multipartLifecycleCompleting
+	s.updatedAt = time.Now().Unix()
+	return s.completePartsLocked(), nil
+}
+
+func (s *multipartState) finishComplete() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lifecycle = multipartLifecycleCompleted
+	s.updatedAt = time.Now().Unix()
+}
+
+func (s *multipartState) failComplete() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lifecycle == multipartLifecycleCompleting {
+		if len(s.parts) == 0 {
+			s.lifecycle = multipartLifecycleInitiated
+		} else {
+			s.lifecycle = multipartLifecycleUploading
+		}
+		s.updatedAt = time.Now().Unix()
+	}
+}
+
+func (s *multipartState) startAbort() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	switch s.lifecycle {
+	case multipartLifecycleAborted:
+		return false, nil
+	case multipartLifecycleCompleted:
+		return false, nil
+	case multipartLifecycleAborting:
+		return false, ErrUploadFailed
+	default:
+		s.lifecycle = multipartLifecycleAborting
+		s.updatedAt = time.Now().Unix()
+		return true, nil
+	}
+}
+
+func (s *multipartState) finishAbort() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lifecycle = multipartLifecycleAborted
+	s.updatedAt = time.Now().Unix()
+}
+
+func (s *multipartState) failAbort() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lifecycle != multipartLifecycleAborting {
+		return
+	}
+	if len(s.parts) == 0 {
+		s.lifecycle = multipartLifecycleInitiated
+	} else {
+		s.lifecycle = multipartLifecycleUploading
+	}
+	s.updatedAt = time.Now().Unix()
+}
+
+func (s *multipartState) acceptsPartUploadLocked() bool {
+	return s.lifecycle == multipartLifecycleInitiated || s.lifecycle == multipartLifecycleUploading
+}
+
+func (s *multipartState) waitParts() []int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.waitPartsLocked()
+}
+
+func (s *multipartState) waitPartsLocked() []int {
+	uploaded := make(map[int]struct{}, len(s.parts))
+	for partNumber, part := range s.parts {
+		if part.status == multipartPartUploaded {
+			uploaded[partNumber] = struct{}{}
+		}
+	}
+	wait := make([]int, 0, s.totalParts)
+	for i := 1; i <= s.totalParts; i++ {
+		if _, ok := uploaded[i]; ok {
+			continue
+		}
+		wait = append(wait, i)
+	}
+	return wait
+}
+
+func (s *multipartState) calcProgressLocked() float64 {
+	if s.totalParts <= 0 {
+		return 0
+	}
+	return float64(len(s.uploadedPartsLocked())) / float64(s.totalParts) * 100
+}
+
+func (s *multipartState) uploadedPartsLocked() []UploadPartResult {
+	parts := make([]UploadPartResult, 0, len(s.parts))
+	for _, part := range s.parts {
+		if part.status != multipartPartUploaded {
+			continue
+		}
+		parts = append(parts, part.result)
+	}
+	return sortPartsByNumber(parts)
+}
+
+func (s *multipartState) uploadStatusLocked(part UploadPartResult) *UploadPartStatus {
+	return &UploadPartStatus{
+		Part:        part,
+		Progress:    s.calcProgressLocked(),
+		AllUploaded: len(s.waitPartsLocked()) == 0,
+		WaitParts:   s.waitPartsLocked(),
+	}
+}
+
+func (s *multipartState) completeParts() []CompletePart {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.completePartsLocked()
+}
+
+func (s *multipartState) completePartsLocked() []CompletePart {
+	uploadedParts := s.uploadedPartsLocked()
+	parts := make([]CompletePart, 0, len(uploadedParts))
+	for _, part := range uploadedParts {
+		parts = append(parts, CompletePart{
+			PartNumber: part.PartNumber,
+			ETag:       part.ETag,
+		})
+	}
+	return parts
+}
+
+func partMatches(current *multipartPartState, fingerprint string, size int64) bool {
+	if current == nil {
+		return false
+	}
+	if current.size > 0 && size > 0 && current.size != size {
+		return false
+	}
+	if current.fingerprint == "" || fingerprint == "" {
+		return true
+	}
+	return current.fingerprint == fingerprint
+}
+
+func chooseFingerprint(existing, current string) string {
+	if current != "" {
+		return current
+	}
+	return existing
 }
 
 // progressStore 基于 gcache 的分片上传进度存储
@@ -92,7 +344,6 @@ type progressStore struct {
 	ttl   time.Duration
 }
 
-// newProgressStore 创建进度存储
 func newProgressStore(ttl time.Duration) *progressStore {
 	return &progressStore{
 		cache: gcache.New(),
@@ -100,13 +351,11 @@ func newProgressStore(ttl time.Duration) *progressStore {
 	}
 }
 
-// save 保存进度状态
 func (ps *progressStore) save(uploadId string, state *multipartState) {
 	ctx := context.Background()
 	_ = ps.cache.Set(ctx, uploadId, state, ps.ttl)
 }
 
-// load 加载进度状态
 func (ps *progressStore) load(uploadId string) (*multipartState, bool) {
 	ctx := context.Background()
 	val, err := ps.cache.Get(ctx, uploadId)
@@ -117,7 +366,6 @@ func (ps *progressStore) load(uploadId string) (*multipartState, bool) {
 	return state, ok
 }
 
-// delete 删除进度状态
 func (ps *progressStore) delete(uploadId string) {
 	ctx := context.Background()
 	_, _ = ps.cache.Remove(ctx, uploadId)

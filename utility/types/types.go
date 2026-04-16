@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/json"
 	"iTi-FrameGo/internal/consts"
 
 	"github.com/gogf/gf/v2/util/gconv"
@@ -48,6 +49,32 @@ func Convert(val any, typeName string) any {
 		return gconv.SliceInt64(val)
 	case consts.TypeSliceString:
 		return gconv.SliceStr(val)
+	case consts.TypeJSONArray:
+		switch typed := val.(type) {
+		case nil:
+			return make([]any, 0)
+		case string:
+			if typed == "" {
+				return make([]any, 0)
+			}
+			var result []any
+			if err := json.Unmarshal([]byte(typed), &result); err != nil {
+				return make([]any, 0)
+			}
+			return result
+		case []any:
+			return typed
+		default:
+			var result []any
+			data, err := json.Marshal(typed)
+			if err != nil {
+				return make([]any, 0)
+			}
+			if err = json.Unmarshal(data, &result); err != nil {
+				return make([]any, 0)
+			}
+			return result
+		}
 	default:
 		return gconv.String(val)
 	}
@@ -89,6 +116,8 @@ func Detect(value any) string {
 		return consts.TypeSliceInt
 	case []int64:
 		return consts.TypeSliceInt64
+	case []any, []map[string]any:
+		return consts.TypeJSONArray
 	default:
 		return consts.TypeString
 	}

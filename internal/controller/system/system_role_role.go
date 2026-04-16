@@ -41,6 +41,15 @@ func (c *ControllerRole) Detail(ctx context.Context, req *role.DetailReq) (res *
 	return
 }
 
+func (c *ControllerRole) AuthorizationDetail(ctx context.Context, req *role.AuthorizationDetailReq) (res *role.AuthorizationDetailRes, err error) {
+	detail, err := service.SysRole().AuthorizationDetail(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.AuthorizationDetailRes{RoleAuthorizationDetailModel: detail}
+	return
+}
+
 func (c *ControllerRole) Create(ctx context.Context, req *role.CreateReq) (res *role.CreateRes, err error) {
 	err = service.SysRole().Create(ctx, &req.RoleCreateInp)
 	if err != nil {
@@ -56,6 +65,33 @@ func (c *ControllerRole) Update(ctx context.Context, req *role.UpdateReq) (res *
 		return nil, err
 	}
 	res = &role.UpdateRes{}
+	return
+}
+
+func (c *ControllerRole) UpdateMenus(ctx context.Context, req *role.UpdateMenusReq) (res *role.UpdateMenusRes, err error) {
+	err = service.SysRole().UpdateMenus(ctx, &req.RoleMenusUpdateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.UpdateMenusRes{}
+	return
+}
+
+func (c *ControllerRole) UpdateDataScope(ctx context.Context, req *role.UpdateDataScopeReq) (res *role.UpdateDataScopeRes, err error) {
+	err = service.SysRole().UpdateDataScope(ctx, &req.RoleDataScopeUpdateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.UpdateDataScopeRes{}
+	return
+}
+
+func (c *ControllerRole) UpdateResourceGrants(ctx context.Context, req *role.UpdateResourceGrantsReq) (res *role.UpdateResourceGrantsRes, err error) {
+	err = service.SysRole().UpdateResourceGrants(ctx, &req.RoleResourceGrantsUpdateInp)
+	if err != nil {
+		return nil, err
+	}
+	res = &role.UpdateResourceGrantsRes{}
 	return
 }
 

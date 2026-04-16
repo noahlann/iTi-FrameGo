@@ -36,8 +36,24 @@ func NewFileMeta(filename string, size int64, md5 string) *FileMeta {
 // MultipartUpload 由 InitiateMultipartUpload 返回
 // 包含驱动级上传ID和对象键
 type MultipartUpload struct {
-	UploadId  string `json:"uploadId"`  // 驱动级上传 ID
-	ObjectKey string `json:"objectKey"` // 目标对象键
+	UploadId       string              `json:"uploadId"`       // 驱动级上传 ID
+	ObjectKey      string              `json:"objectKey"`      // 目标对象键
+	ExecutionPlan  UploadExecutionPlan `json:"executionPlan"`  // 执行计划
+	ProviderUpload string              `json:"providerUpload"` // 云驱动原始上传ID（可选）
+}
+
+// DirectMultipartUpload 描述一个可供前端直接上传到 provider 的分片会话。
+type DirectMultipartUpload struct {
+	UploadId        string            `json:"uploadId"`
+	ObjectKey       string            `json:"objectKey"`
+	Provider        string            `json:"provider"`
+	ProviderUpload  string            `json:"providerUpload"`
+	ChunkSize       int64             `json:"chunkSize"`
+	TotalParts      int               `json:"totalParts"`
+	UploadURLs      []string          `json:"uploadUrls"`
+	Headers         map[string]string `json:"headers"`
+	Credential      map[string]any    `json:"credential"`
+	UploadedParts   []UploadPartResult `json:"uploadedParts"`
 }
 
 // UploadPartResult 由 UploadPart 返回
@@ -70,6 +86,8 @@ type UploadProgress struct {
 	UploadId      string             `json:"uploadId"`
 	ObjectKey     string             `json:"objectKey"`
 	Driver        string             `json:"driver"`
+	State         string             `json:"state"`
+	Strategy      string             `json:"strategy"`
 	TotalParts    int                `json:"totalParts"`
 	UploadedParts []UploadPartResult `json:"uploadedParts"`
 	Progress      float64            `json:"progress"`

@@ -59,8 +59,14 @@ type LoginLogExportModel struct {
 
 // 推送登录日志
 type LoginLogPushInp struct {
-	UserId   string              // 登录用户ID
-	Subject  string              // 登录主体
-	Response *authdto.TokenModel // 返回Token
-	Err      error
+	UserId          string              // 登录用户ID
+	Subject         string              // 登录主体
+	Method          string              // 登录方式
+	PrimaryFactor   string              // 主认证因子
+	ProviderKey     string              // 社交提供商
+	Device          string              // 设备
+	RiskLevel       string              // 风险等级
+	ChallengeResult string              // 挑战结果
+	Response        *authdto.TokenModel // 返回Token
+	Err             error
 }

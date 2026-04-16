@@ -158,11 +158,6 @@ func (d *UCloudDriver) UploadPart(ctx context.Context, uploadId string, partNumb
 
 	ucloudUploadId, objectKey := d.decodeUploadId(uploadId)
 
-	content, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-
 	// 重新初始化 state（UCloud SDK 要求）
 	state, err := client.InitiateMultipartUpload(objectKey, "")
 	if err != nil {
@@ -170,16 +165,39 @@ func (d *UCloudDriver) UploadPart(ctx context.Context, uploadId string, partNumb
 	}
 	state.UploadID = ucloudUploadId
 
-	err = client.UploadPart(bytes.NewBuffer(content), state, partNumber)
+	if seeker, ok := reader.(io.Seeker); ok {
+		if _, err = seeker.Seek(0, io.SeekStart); err != nil {
+			return nil, err
+		}
+	}
+
+	// UCloud SDK 的 UploadPart 仅接受 *bytes.Buffer，无法直接流式传入文件句柄。
+	buffer := bytes.NewBuffer(make([]byte, 0, maxInt64(size, 0)))
+	if _, err = io.Copy(buffer, reader); err != nil {
+		return nil, err
+	}
+
+	err = client.UploadPart(buffer, state, partNumber)
 	if err != nil {
 		return nil, err
+	}
+
+	if size <= 0 {
+		size = int64(buffer.Len())
 	}
 
 	return &UploadPartResult{
 		PartNumber: partNumber,
 		ETag:       "",
-		Size:       int64(len(content)),
+		Size:       size,
 	}, nil
+}
+
+func maxInt64(value, fallback int64) int {
+	if value <= 0 {
+		return int(fallback)
+	}
+	return int(value)
 }
 
 // ListParts 列出已上传的分片

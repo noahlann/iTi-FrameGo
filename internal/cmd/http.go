@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"iTi-FrameGo/internal/library/casbin"
 	"iTi-FrameGo/internal/library/permission"
 	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/router"
@@ -151,8 +150,6 @@ var (
 			if err = permission.GetCollector().CollectAndSave(ctx); err != nil {
 				g.Log().Error(ctx, "收集权限码失败:", err)
 			}
-
-			casbin.InitEnforcer(ctx)
 
 			serverWg.Add(1)
 			signalListen(ctx, signalHandlerForOverall)

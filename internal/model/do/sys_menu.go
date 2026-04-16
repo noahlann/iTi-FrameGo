@@ -20,7 +20,6 @@ type SysMenu struct {
 	Path      any         // 路径
 	Component any         // 组件
 	Redirect  any         // 跳转
-	AuthCode  any         // 权限编码
 	Sort      any         // 排序
 	Metadata  *gjson.Json // 元数据
 	Status    any         // 状态：0-禁用 1-启用

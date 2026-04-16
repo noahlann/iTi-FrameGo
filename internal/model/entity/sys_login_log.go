@@ -17,6 +17,12 @@ type SysLoginLog struct {
 	LoginIp         string      `json:"loginIp"         orm:"login_ip"         description:"登录IP"`
 	LoginAt         *gtime.Time `json:"loginAt"         orm:"login_at"         description:"登录时间"`
 	Subject         string      `json:"subject"         orm:"subject"          description:"登录主体（用户名、手机号、邮箱等）"`
+	LoginMethod     string      `json:"loginMethod"     orm:"login_method"     description:"登录方式"`
+	PrimaryFactor   string      `json:"primaryFactor"   orm:"primary_factor"   description:"主认证因子"`
+	ProviderKey     string      `json:"providerKey"     orm:"provider_key"     description:"社交提供商标识"`
+	Device          string      `json:"device"          orm:"device"           description:"登录设备"`
+	RiskLevel       string      `json:"riskLevel"       orm:"risk_level"       description:"风险等级"`
+	ChallengeResult string      `json:"challengeResult" orm:"challenge_result" description:"挑战结果"`
 	ProvinceId      int64       `json:"provinceId"      orm:"province_id"      description:"省"`
 	CityId          int64       `json:"cityId"          orm:"city_id"          description:"市"`
 	AreaId          int64       `json:"areaId"          orm:"area_id"          description:"区/县"`

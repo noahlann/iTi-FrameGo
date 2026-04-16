@@ -27,6 +27,12 @@ type SysLoginLogColumns struct {
 	LoginIp         string // 登录IP
 	LoginAt         string // 登录时间
 	Subject         string // 登录主体（用户名、手机号、邮箱等）
+	LoginMethod     string // 登录方式
+	PrimaryFactor   string // 主认证因子
+	ProviderKey     string // 社交提供商标识
+	Device          string // 登录设备
+	RiskLevel       string // 风险等级
+	ChallengeResult string // 挑战结果
 	ProvinceId      string // 省
 	CityId          string // 市
 	AreaId          string // 区/县
@@ -46,6 +52,12 @@ var sysLoginLogColumns = SysLoginLogColumns{
 	LoginIp:         "login_ip",
 	LoginAt:         "login_at",
 	Subject:         "subject",
+	LoginMethod:     "login_method",
+	PrimaryFactor:   "primary_factor",
+	ProviderKey:     "provider_key",
+	Device:          "device",
+	RiskLevel:       "risk_level",
+	ChallengeResult: "challenge_result",
 	ProvinceId:      "province_id",
 	CityId:          "city_id",
 	AreaId:          "area_id",

@@ -4,8 +4,6 @@
 "sys.menu.notfound" = "Menu not found"
 "sys.menu.parent.check.failed" = "Failed to check parent menu"
 "sys.menu.parent.notfound" = "Parent menu not found"
-"sys.menu.auth_code.check.failed" = "Failed to check permission code"
-"sys.menu.auth_code.exists" = "Permission code already exists"
 "sys.menu.create.failed" = "Failed to create menu"
 "sys.menu.check.failed" = "Failed to check menu"
 "sys.menu.move.self" = "Cannot move menu under itself"

@@ -24,7 +24,7 @@ type SysDictDataColumns struct {
 	Id        string // 主键ID
 	TypeCode  string // 类型编码
 	Label     string // 标签
-	I18nKey   string // 国际化键
+	I18NKey   string // 多语言key
 	Value     string // 值
 	ValueType string // 键值数据类型：string,int,uint,bool,datetime,date
 	ListClass string // 回显样式
@@ -43,7 +43,7 @@ var sysDictDataColumns = SysDictDataColumns{
 	Id:        "id",
 	TypeCode:  "type_code",
 	Label:     "label",
-	I18nKey:   "i18n_key",
+	I18NKey:   "i18n_key",
 	Value:     "value",
 	ValueType: "value_type",
 	ListClass: "list_class",

@@ -44,6 +44,18 @@ type DetailRes struct {
 	*systemdto.RoleDetailModel
 }
 
+// ========== 角色授权详情 ==========
+
+type AuthorizationDetailReq struct {
+	g.Meta `path:"/role/{id}/authorization" method:"get" tags:"Sys-Role" perm:"system.role.grant" summary:"查询角色授权详情"`
+	Id     string `json:"id" p:"id" dc:"角色ID"`
+}
+
+type AuthorizationDetailRes struct {
+	g.Meta `mime:"application/json"`
+	*systemdto.RoleAuthorizationDetailModel
+}
+
 // ========== 创建角色 ==========
 
 type CreateReq struct {
@@ -63,6 +75,39 @@ type UpdateReq struct {
 }
 
 type UpdateRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+// ========== 更新角色菜单授权 ==========
+
+type UpdateMenusReq struct {
+	g.Meta `path:"/role/{id}/menus" method:"put" tags:"Sys-Role" perm:"system.role.grant" summary:"更新角色菜单授权"`
+	systemdto.RoleMenusUpdateInp
+}
+
+type UpdateMenusRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+// ========== 更新角色数据范围 ==========
+
+type UpdateDataScopeReq struct {
+	g.Meta `path:"/role/{id}/data-scope" method:"put" tags:"Sys-Role" perm:"system.role.grant" summary:"更新角色数据范围"`
+	systemdto.RoleDataScopeUpdateInp
+}
+
+type UpdateDataScopeRes struct {
+	g.Meta `mime:"application/json"`
+}
+
+// ========== 更新角色资源授权 ==========
+
+type UpdateResourceGrantsReq struct {
+	g.Meta `path:"/role/{id}/resource-grants" method:"put" tags:"Sys-Role" perm:"system.role.grant" summary:"更新角色资源授权"`
+	systemdto.RoleResourceGrantsUpdateInp
+}
+
+type UpdateResourceGrantsRes struct {
 	g.Meta `mime:"application/json"`
 }
 

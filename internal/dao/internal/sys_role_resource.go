@@ -21,24 +21,30 @@ type SysRoleResourceDao struct {
 
 // SysRoleResourceColumns defines and stores column names for the table sys_role_resource.
 type SysRoleResourceColumns struct {
-	Id           string // 主键ID
-	RoleId       string // 角色ID
-	RoleCode     string // 角色编码（冗余字段，便于查询）
-	ResourceCode string // 权限码
-	Condition    string // 条件表达式（JSON格式，可选）
-	CreatedAt    string // 创建时间
-	UpdatedAt    string // 更新时间
+	Id            string // 主键ID
+	RoleId        string // 角色ID
+	RoleCode      string // 角色编码（冗余字段，便于查询）
+	ResourceCode  string // 权限码
+	Effect        string // 授权效果：allow/deny
+	ConditionExpr string // CEL条件表达式
+	ScopeMode     string // 数据范围模式
+	ScopeValue    string // 数据范围扩展配置
+	CreatedAt     string // 创建时间
+	UpdatedAt     string // 更新时间
 }
 
 // sysRoleResourceColumns holds the columns for the table sys_role_resource.
 var sysRoleResourceColumns = SysRoleResourceColumns{
-	Id:           "id",
-	RoleId:       "role_id",
-	RoleCode:     "role_code",
-	ResourceCode: "resource_code",
-	Condition:    "condition",
-	CreatedAt:    "created_at",
-	UpdatedAt:    "updated_at",
+	Id:            "id",
+	RoleId:        "role_id",
+	RoleCode:      "role_code",
+	ResourceCode:  "resource_code",
+	Effect:        "effect",
+	ConditionExpr: "condition_expr",
+	ScopeMode:     "scope_mode",
+	ScopeValue:    "scope_value",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
 }
 
 // NewSysRoleResourceDao creates and returns a new DAO object for table data access.

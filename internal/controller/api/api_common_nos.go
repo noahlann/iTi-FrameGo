@@ -2,13 +2,13 @@ package api
 
 import (
 	"context"
-	"io"
 	"mime/multipart"
 
 	"iTi-FrameGo/api/api/common"
 	ierrs "iTi-FrameGo/internal/errors"
 	"iTi-FrameGo/internal/model/model/commondto"
 	"iTi-FrameGo/internal/service"
+	"iTi-FrameGo/utility/errs"
 	httpx "iTi-FrameGo/utility/http"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,13 +16,7 @@ import (
 )
 
 func (c *ControllerCommon) ObjectUpload(ctx context.Context, req *common.ObjectUploadReq) (res *common.ObjectUploadRes, err error) {
-	files := make([]*multipart.FileHeader, 0, len(req.Contents))
-	for _, content := range req.Contents {
-		if content == nil || content.FileHeader == nil {
-			continue
-		}
-		files = append(files, content.FileHeader)
-	}
+	files := collectUploadedFileHeaders(req.File, req.Files)
 	model, err := service.Nos().UploadObjects(ctx, files, &commondto.NosObjectUploadInp{
 		Driver:      req.Driver,
 		VirtualPath: req.VirtualPath,
@@ -35,11 +29,19 @@ func (c *ControllerCommon) ObjectUpload(ctx context.Context, req *common.ObjectU
 	return &common.ObjectUploadRes{NosObjectUploadModel: model}, nil
 }
 
-func (c *ControllerCommon) ObjectOverwrite(ctx context.Context, req *common.ObjectOverwriteReq) (res *common.ObjectOverwriteRes, err error) {
-	if req.Content == nil || req.Content.FileHeader == nil {
-		return nil, gerror.NewCode(ierrs.ErrNosContentRequired)
+func (c *ControllerCommon) ObjectUploadPreflight(ctx context.Context, req *common.ObjectUploadPreflightReq) (res *common.ObjectUploadPreflightRes, err error) {
+	model, err := service.Nos().PreflightObjectUpload(ctx, &req.NosObjectPreflightInp)
+	if err != nil {
+		return nil, err
 	}
-	item, err := service.Nos().OverwriteObject(ctx, req.ObjectId, req.Content.FileHeader)
+	return &common.ObjectUploadPreflightRes{NosObjectPreflightModel: model}, nil
+}
+
+func (c *ControllerCommon) ObjectOverwrite(ctx context.Context, req *common.ObjectOverwriteReq) (res *common.ObjectOverwriteRes, err error) {
+	if req.File == nil || req.File.FileHeader == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosFileRequired)
+	}
+	item, err := service.Nos().OverwriteObject(ctx, req.ObjectId, req.File.FileHeader)
 	if err != nil {
 		return nil, err
 	}
@@ -54,29 +56,86 @@ func (c *ControllerCommon) MultipartInitiate(ctx context.Context, req *common.Mu
 	return &common.MultipartInitiateRes{NosMultipartInitiateModel: model}, nil
 }
 
+func (c *ControllerCommon) UploadContent(ctx context.Context, req *common.UploadContentReq) (res *common.UploadContentRes, err error) {
+	if req == nil || req.File == nil || req.File.FileHeader == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosFileRequired)
+	}
+	model, err := service.Nos().UploadSessionContent(ctx, req.UploadId, req.File.FileHeader)
+	if err != nil {
+		return nil, err
+	}
+	return &common.UploadContentRes{NosMultipartCompleteModel: model}, nil
+}
+
+func (c *ControllerCommon) StreamUploadContent(ctx context.Context, req *common.StreamUploadContentReq) (res *common.StreamUploadContentRes, err error) {
+	r := ghttp.RequestFromCtx(ctx)
+	if r == nil || r.Request == nil || r.Request.Body == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosFileRequired)
+	}
+	size, err := resolveStreamUploadSize(0, r.Request.ContentLength)
+	if err != nil {
+		return nil, err
+	}
+	model, err := service.Nos().UploadSessionContentStream(
+		ctx,
+		req.UploadId,
+		r.Request.Body,
+		size,
+		r.GetHeader("Content-Type"),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &common.StreamUploadContentRes{NosMultipartCompleteModel: model}, nil
+}
+
 func (c *ControllerCommon) MultipartUploadPart(ctx context.Context, req *common.MultipartUploadPartReq) (res *common.MultipartUploadPartRes, err error) {
-	var content []byte
-	if req.Content != nil {
-		reader, openErr := req.Content.Open()
-		if openErr != nil {
-			return nil, openErr
-		}
-		defer reader.Close()
-		content, err = io.ReadAll(reader)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		content = ghttp.RequestFromCtx(ctx).GetBody()
+	if req == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosParameterInvalid)
 	}
-	if len(content) == 0 {
-		return nil, gerror.NewCode(ierrs.ErrNosContentRequired)
+	if req.File == nil || req.File.FileHeader == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosFileRequired)
 	}
-	model, err := service.Nos().UploadMultipartPart(ctx, &commondto.NosMultipartUploadPartInp{UploadId: req.UploadId, PartNumber: req.PartNumber, Size: req.Size}, content)
+	model, err := service.Nos().UploadMultipartPart(ctx, &commondto.NosMultipartUploadPartInp{
+		UploadId:   req.UploadId,
+		PartNumber: req.PartNumber,
+		Size:       req.Size,
+		Sha256:     req.Sha256,
+	}, req.File.FileHeader)
 	if err != nil {
 		return nil, err
 	}
 	return &common.MultipartUploadPartRes{NosMultipartUploadPartModel: model}, nil
+}
+
+func (c *ControllerCommon) StreamMultipartUploadPart(ctx context.Context, req *common.StreamMultipartUploadPartReq) (res *common.StreamMultipartUploadPartRes, err error) {
+	if req == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosParameterInvalid)
+	}
+	r := ghttp.RequestFromCtx(ctx)
+	if r == nil || r.Request == nil || r.Request.Body == nil {
+		return nil, gerror.NewCode(ierrs.ErrNosFileRequired)
+	}
+	size := req.Size
+	size, err = resolveStreamUploadSize(size, r.Request.ContentLength)
+	if err != nil {
+		return nil, err
+	}
+	model, err := service.Nos().UploadMultipartPartStream(
+		ctx,
+		&commondto.NosMultipartUploadPartInp{
+			UploadId:   req.UploadId,
+			PartNumber: req.PartNumber,
+			Size:       size,
+			Sha256:     req.Sha256,
+		},
+		r.Request.Body,
+		size,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &common.StreamMultipartUploadPartRes{NosMultipartUploadPartModel: model}, nil
 }
 
 func (c *ControllerCommon) MultipartProgress(ctx context.Context, req *common.MultipartProgressReq) (res *common.MultipartProgressRes, err error) {
@@ -88,7 +147,7 @@ func (c *ControllerCommon) MultipartProgress(ctx context.Context, req *common.Mu
 }
 
 func (c *ControllerCommon) MultipartComplete(ctx context.Context, req *common.MultipartCompleteReq) (res *common.MultipartCompleteRes, err error) {
-	model, err := service.Nos().CompleteMultipart(ctx, &commondto.NosMultipartCompleteInp{UploadId: req.UploadId})
+	model, err := service.Nos().CompleteMultipart(ctx, &commondto.NosMultipartCompleteInp{UploadId: req.UploadId, Parts: req.Parts})
 	if err != nil {
 		return nil, err
 	}
@@ -167,4 +226,28 @@ func (c *ControllerCommon) ShareAccess(ctx context.Context, req *common.ShareAcc
 		return nil, err
 	}
 	return &common.ShareAccessRes{NosShareAccessModel: model}, nil
+}
+
+func collectUploadedFileHeaders(file *ghttp.UploadFile, files ghttp.UploadFiles) []*multipart.FileHeader {
+	headers := make([]*multipart.FileHeader, 0, len(files)+1)
+	if file != nil && file.FileHeader != nil {
+		headers = append(headers, file.FileHeader)
+	}
+	for _, item := range files {
+		if item == nil || item.FileHeader == nil {
+			continue
+		}
+		headers = append(headers, item.FileHeader)
+	}
+	return headers
+}
+
+func resolveStreamUploadSize(explicitSize, contentLength int64) (int64, error) {
+	if explicitSize > 0 {
+		return explicitSize, nil
+	}
+	if contentLength > 0 {
+		return contentLength, nil
+	}
+	return 0, errs.New(ierrs.ErrNosParameterInvalid, "stream upload requires a positive size or Content-Length")
 }

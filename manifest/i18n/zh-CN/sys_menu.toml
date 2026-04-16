@@ -4,8 +4,6 @@
 "sys.menu.notfound" = "菜单不存在"
 "sys.menu.parent.check.failed" = "检查父菜单失败"
 "sys.menu.parent.notfound" = "父菜单不存在"
-"sys.menu.auth_code.check.failed" = "检查权限编码失败"
-"sys.menu.auth_code.exists" = "权限编码已存在"
 "sys.menu.create.failed" = "创建菜单失败"
 "sys.menu.check.failed" = "检查菜单失败"
 "sys.menu.move.self" = "不能将菜单移动到自己下面"

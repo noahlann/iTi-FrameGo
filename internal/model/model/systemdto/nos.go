@@ -50,7 +50,7 @@ type NosRevisionListModel struct {
 
 type NosRevisionRestoreInp struct {
 	ObjectId  string `json:"objectId" p:"objectId" in:"path"`
-	VersionNo int    `json:"versionNo" p:"versionNo" in:"path" v:"|min:1#nos.validation.version_no.required|nos.validation.version_no.min"`
+	VersionNo int    `json:"versionNo" p:"versionNo" in:"path" v:"min:1#nos.validation.version_no.required|nos.validation.version_no.min"`
 }
 
 type NosShareCreateInp struct {

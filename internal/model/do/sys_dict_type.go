@@ -15,8 +15,8 @@ type SysDictType struct {
 	Id        any         // 主键ID
 	Name      any         // 类型名称
 	Code      any         // 类型编码
-	I18nKey   any         // 国际化键
 	Desc      any         // 描述
+	I18NKey   any         // 多语言key
 	Sort      any         // 排序
 	Status    any         // 状态：0-禁用 1-启用
 	CreatedAt *gtime.Time // 创建时间

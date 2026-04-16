@@ -126,7 +126,7 @@ func (s *sSysDict) TypeCreate(ctx context.Context, in *systemdto.DictTypeCreateI
 		Id:      guid.S(),
 		Name:    in.Name,
 		Code:    in.Code,
-		I18nKey: in.I18nKey,
+		I18NKey: in.I18NKey,
 		Sort:    in.Sort,
 		Status:  consts.StatusEnabled,
 		Desc:    in.Desc,
@@ -384,7 +384,7 @@ func (s *sSysDict) DataCreate(ctx context.Context, in *systemdto.DictDataCreateI
 		Id:        guid.S(),
 		TypeCode:  in.TypeCode,
 		Label:     in.Label,
-		I18nKey:   in.I18nKey,
+		I18NKey:   in.I18NKey,
 		Value:     in.Value,
 		ValueType: in.ValueType,
 		ListClass: in.ListClass,
@@ -545,7 +545,7 @@ func (s *sSysDict) GetDataByTypeCode(ctx context.Context, typeCode string) ([]*s
 
 		result = append(result, &systemdto.DictDataModel{
 			Label:     data.Label,
-			I18nKey:   data.I18nKey,
+			I18nKey:   data.I18NKey,
 			Value:     value,
 			ListClass: data.ListClass,
 			IsDefault: data.IsDefault,

@@ -14,11 +14,12 @@ type ConfigListInp struct {
 	*basedto.PageReq
 	basedto.Sorters
 	basedto.StatusInp
-	Group string `json:"group" dc:"配置分组"`
-	Key   string `json:"key" dc:"配置键名（模糊搜索）"`
-	Code  string `json:"code" dc:"配置编码（兼容前端字段）"`
-	Name  string `json:"name" dc:"配置名称（模糊搜索）"`
-	Type  string `json:"type" dc:"配置类型"`
+	Group     string `json:"group" dc:"配置分组"`
+	FieldPath string `json:"fieldPath" dc:"字段路径（模糊搜索）"`
+	Key       string `json:"key" dc:"字段路径（兼容前端字段）"`
+	Code      string `json:"code" dc:"配置编码（兼容前端字段）"`
+	Name      string `json:"name" dc:"配置名称（模糊搜索）"`
+	Type      string `json:"type" dc:"配置类型"`
 }
 
 // ConfigListModel 配置列表输出
@@ -29,19 +30,22 @@ type ConfigListModel struct {
 
 // ConfigItem 配置项
 type ConfigItem struct {
-	Id           string      `json:"id"`
-	Group        string      `json:"group"`
-	Name         string      `json:"name"`
-	Type         string      `json:"type"`
-	Key          string      `json:"key"`
-	Value        string      `json:"value"`
-	DefaultValue string      `json:"defaultValue"`
-	Sort         int         `json:"sort"`
-	Desc         string      `json:"desc"`
-	Status       int         `json:"status"`
-	IsDefault    bool        `json:"isDefault"`
-	CreatedAt    *gtime.Time `json:"createdAt"`
-	UpdatedAt    *gtime.Time `json:"updatedAt"`
+	Id             string      `json:"id"`
+	Group          string      `json:"group"`
+	FieldPath      string      `json:"fieldPath"`
+	Key            string      `json:"key"`
+	Name           string      `json:"name"`
+	Type           string      `json:"type"`
+	Value          string      `json:"value"`
+	ValueSet       bool        `json:"valueSet"`
+	DefaultValue   string      `json:"defaultValue"`
+	Sort           int         `json:"sort"`
+	Desc           string      `json:"desc"`
+	Remark         string      `json:"remark"`
+	Status         int         `json:"status"`
+	IsSecret       bool        `json:"isSecret"`
+	CreatedAt      *gtime.Time `json:"createdAt"`
+	UpdatedAt      *gtime.Time `json:"updatedAt"`
 }
 
 // ========== 配置详情 ==========
@@ -56,15 +60,17 @@ type ConfigDetailInp struct {
 // ConfigCreateInp 创建配置
 type ConfigCreateInp struct {
 	Group        string `json:"group" v:"required#validation.config.group.required"`
+	FieldPath    string `json:"fieldPath" v:"required#validation.config.key.required"`
+	Key          string `json:"key"`
 	Name         string `json:"name" v:"required#validation.config.name.required"`
 	Type         string `json:"type" v:"required#validation.config.type.required"`
-	Key          string `json:"key" v:"required#validation.config.key.required"`
 	Value        string `json:"value"`
 	DefaultValue string `json:"defaultValue"`
 	Sort         int    `json:"sort" d:"0"`
 	Desc         string `json:"desc"`
+	Remark       string `json:"remark"`
 	basedto.StatusInp
-	IsDefault bool `json:"isDefault" d:"false"`
+	IsSecret bool `json:"isSecret" d:"false"`
 }
 
 // ========== 配置更新 ==========
@@ -72,12 +78,17 @@ type ConfigCreateInp struct {
 // ConfigUpdateInp 更新配置
 type ConfigUpdateInp struct {
 	Id           string `json:"id" p:"id"`
+	FieldPath    string `json:"fieldPath"`
+	Key          string `json:"key"`
 	Name         string `json:"name"`
+	Type         string `json:"type"`
 	Value        string `json:"value"`
 	DefaultValue string `json:"defaultValue"`
 	Sort         int    `json:"sort"`
 	Desc         string `json:"desc"`
+	Remark       string `json:"remark"`
 	basedto.StatusInp
+	IsSecret bool `json:"isSecret"`
 }
 
 // ========== 配置删除 ==========

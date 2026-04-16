@@ -15,6 +15,7 @@ type SysResources struct {
 	Module    string      `json:"module"    orm:"module"     description:"模块名称（如：system）"`
 	Resource  string      `json:"resource"  orm:"resource"   description:"资源名称（如：user）"`
 	Action    string      `json:"action"    orm:"action"     description:"操作名称（如：list, create, update, delete）"`
+	MatchType string      `json:"matchType" orm:"match_type" description:"匹配类型：api/action"`
 	Path      string      `json:"path"      orm:"path"       description:"路由路径"`
 	Method    string      `json:"method"    orm:"method"     description:"HTTP方法"`
 	Summary   string      `json:"summary"   orm:"summary"    description:"接口描述"`

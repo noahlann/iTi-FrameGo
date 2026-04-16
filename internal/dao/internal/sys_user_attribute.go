@@ -21,36 +21,38 @@ type SysUserAttributeDao struct {
 
 // SysUserAttributeColumns defines and stores column names for the table sys_user_attribute.
 type SysUserAttributeColumns struct {
-	Id          string // 标识
-	UserId      string // 用户ID
-	AttrGroup   string // 属性分组(如: teacher,custom)
-	AttrKey     string // 属性键
-	AttrValue   string // 属性值
-	AttrType    string // 值类型(string/int/float/bool/json/encrypted)
-	Description string // 属性描述
-	Sort        string // 排序
-	CreatedAt   string // 创建时间
-	UpdatedAt   string // 更新时间
-	Remark      string // 备注
-	CreatedBy   string // 创建人
-	UpdatedBy   string // 更新人
+	Id                  string // 标识
+	UserId              string // 用户ID
+	AttrGroup           string // 属性分组(如: teacher,custom)
+	AttrKey             string // 属性键
+	AttrValue           string // 属性值
+	AttrType            string // 值类型(string/int/float/bool/json/encrypted)
+	Description         string // 属性描述
+	SelfServiceEditable string // 是否允许用户自助编辑
+	Sort                string // 排序
+	CreatedAt           string // 创建时间
+	UpdatedAt           string // 更新时间
+	Remark              string // 备注
+	CreatedBy           string // 创建人
+	UpdatedBy           string // 更新人
 }
 
 // sysUserAttributeColumns holds the columns for the table sys_user_attribute.
 var sysUserAttributeColumns = SysUserAttributeColumns{
-	Id:          "id",
-	UserId:      "user_id",
-	AttrGroup:   "attr_group",
-	AttrKey:     "attr_key",
-	AttrValue:   "attr_value",
-	AttrType:    "attr_type",
-	Description: "description",
-	Sort:        "sort",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	Remark:      "remark",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
+	Id:                  "id",
+	UserId:              "user_id",
+	AttrGroup:           "attr_group",
+	AttrKey:             "attr_key",
+	AttrValue:           "attr_value",
+	AttrType:            "attr_type",
+	Description:         "description",
+	SelfServiceEditable: "self_service_editable",
+	Sort:                "sort",
+	CreatedAt:           "created_at",
+	UpdatedAt:           "updated_at",
+	Remark:              "remark",
+	CreatedBy:           "created_by",
+	UpdatedBy:           "updated_by",
 }
 
 // NewSysUserAttributeDao creates and returns a new DAO object for table data access.

@@ -21,30 +21,32 @@ type NosBlobDao struct {
 
 // NosBlobColumns defines and stores column names for the table nos_blob.
 type NosBlobColumns struct {
-	Id        string // 主键ID
-	Sha256    string // 内容SHA256
-	Size      string // 内容大小(bytes)
-	Ext       string // 扩展名
-	Kind      string // 文件类型 image/doc/audio/video/zip/other
-	MimeType  string // MIME类型
-	Status    string // 状态 0禁用 1启用
-	CreatedBy string // 创建人ID
-	CreatedAt string // 创建时间
-	UpdatedAt string // 更新时间
+	Id           string // 主键ID
+	Sha256       string // 内容SHA256
+	HashVerified string // 哈希是否已服务端校验 0未校验 1已校验
+	Size         string // 内容大小(bytes)
+	Ext          string // 扩展名
+	Kind         string // 文件类型 image/doc/audio/video/zip/other
+	MimeType     string // MIME类型
+	Status       string // 状态 0禁用 1启用
+	CreatedBy    string // 创建人ID
+	CreatedAt    string // 创建时间
+	UpdatedAt    string // 更新时间
 }
 
 // nosBlobColumns holds the columns for the table nos_blob.
 var nosBlobColumns = NosBlobColumns{
-	Id:        "id",
-	Sha256:    "sha256",
-	Size:      "size",
-	Ext:       "ext",
-	Kind:      "kind",
-	MimeType:  "mime_type",
-	Status:    "status",
-	CreatedBy: "created_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
+	Id:           "id",
+	Sha256:       "sha256",
+	HashVerified: "hash_verified",
+	Size:         "size",
+	Ext:          "ext",
+	Kind:         "kind",
+	MimeType:     "mime_type",
+	Status:       "status",
+	CreatedBy:    "created_by",
+	CreatedAt:    "created_at",
+	UpdatedAt:    "updated_at",
 }
 
 // NewNosBlobDao creates and returns a new DAO object for table data access.

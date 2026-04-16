@@ -5,6 +5,7 @@ import (
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
 	ierrs "iTi-FrameGo/internal/errors"
+	"iTi-FrameGo/internal/library/authorizer"
 	"iTi-FrameGo/internal/library/iorm"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
@@ -59,6 +60,11 @@ func (s *sSysResource) ListOrPage(ctx context.Context, in *systemdto.ResourceQue
 		mod = mod.Where(cols.Action, in.Action)
 	}
 
+	// 匹配类型
+	if in.MatchType != "" {
+		mod = mod.Where(cols.MatchType, in.MatchType)
+	}
+
 	// 路由路径
 	if in.Path != "" {
 		mod = mod.WhereLike(cols.Path, iorm.Like(in.Path))
@@ -71,7 +77,11 @@ func (s *sSysResource) ListOrPage(ctx context.Context, in *systemdto.ResourceQue
 
 	// 来源
 	if in.Source != "" {
-		mod = mod.Where(cols.Source, in.Source)
+		if in.Source == consts.ResourceSourceRoute {
+			mod = mod.WhereIn(cols.Source, []string{consts.ResourceSourceRoute, "api"})
+		} else {
+			mod = mod.Where(cols.Source, in.Source)
+		}
 	}
 
 	// 标签
@@ -131,9 +141,11 @@ func (s *sSysResource) Detail(ctx context.Context, id string) (res *systemdto.Re
 
 // Create 创建资源
 func (s *sSysResource) Create(ctx context.Context, in *systemdto.ResourceCreateInp) error {
+	normalizedCode := authorizer.NormalizePermissionCode(in.Code)
+
 	// 检查权限码是否重复
 	exists, err := dao.SysResources.Ctx(ctx).
-		Where(dao.SysResources.Columns().Code, in.Code).
+		Where(dao.SysResources.Columns().Code, normalizedCode).
 		Exist()
 	if err != nil {
 		return errs.Wrap(ierrs.ErrSysResourceCodeCheckFailed, err)
@@ -144,17 +156,18 @@ func (s *sSysResource) Create(ctx context.Context, in *systemdto.ResourceCreateI
 
 	// 构建资源数据
 	resource := &do.SysResources{
-		Id:       guid.S(),
-		Code:     in.Code,
-		Module:   in.Module,
-		Resource: in.Resource,
-		Action:   in.Action,
-		Path:     in.Path,
-		Method:   in.Method,
-		Summary:  in.Summary,
-		Tags:     in.Tags,
-		Status:   consts.StatusEnabled,
-		Source:   "manual", // 手动创建
+		Id:        guid.S(),
+		Code:      normalizedCode,
+		Module:    in.Module,
+		Resource:  in.Resource,
+		Action:    in.Action,
+		MatchType: in.MatchType,
+		Path:      in.Path,
+		Method:    in.Method,
+		Summary:   in.Summary,
+		Tags:      in.Tags,
+		Status:    consts.StatusEnabled,
+		Source:    consts.ResourceSourceManual,
 	}
 
 	if in.Status != nil {
@@ -187,10 +200,15 @@ func (s *sSysResource) Update(ctx context.Context, in *systemdto.ResourceUpdateI
 	}
 
 	return dao.SysResources.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		normalizedCode := oldResource.Code
+		if in.Code != nil {
+			normalizedCode = authorizer.NormalizePermissionCode(*in.Code)
+		}
+
 		// 检查权限码是否重复
-		if in.Code != nil && *in.Code != oldResource.Code {
+		if in.Code != nil && normalizedCode != oldResource.Code {
 			exists, err := dao.SysResources.Ctx(ctx).
-				Where(dao.SysResources.Columns().Code, *in.Code).
+				Where(dao.SysResources.Columns().Code, normalizedCode).
 				WhereNot(dao.SysResources.Columns().Id, in.Id).
 				Exist()
 			if err != nil {
@@ -202,12 +220,16 @@ func (s *sSysResource) Update(ctx context.Context, in *systemdto.ResourceUpdateI
 
 			// 如果修改了权限码，需要同步更新角色资源关联表
 			_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).
-				Data(dao.SysRoleResource.Columns().ResourceCode, *in.Code).
+				Data(dao.SysRoleResource.Columns().ResourceCode, normalizedCode).
 				Where(dao.SysRoleResource.Columns().ResourceCode, oldResource.Code).
 				Update()
 			if err != nil {
 				return errs.Wrap(ierrs.ErrSysResourceRoleRelationSyncFailed, err)
 			}
+		}
+
+		if in.Code != nil {
+			in.Code = &normalizedCode
 		}
 
 		// 更新资源
@@ -309,7 +331,7 @@ func (s *sSysResource) GetResourceGroup(ctx context.Context) ([]*systemdto.Resou
 
 // CheckCode 检查权限码是否重复
 func (s *sSysResource) CheckCode(ctx context.Context, in *systemdto.ResourceCheckCodeInp) error {
-	mod := dao.SysResources.Ctx(ctx).Where(dao.SysResources.Columns().Code, in.Code)
+	mod := dao.SysResources.Ctx(ctx).Where(dao.SysResources.Columns().Code, authorizer.NormalizePermissionCode(in.Code))
 
 	// 如果是编辑，排除自己
 	if in.Id != "" {

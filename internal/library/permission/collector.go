@@ -3,10 +3,10 @@ package permission
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
+	"iTi-FrameGo/internal/library/authorizer"
 	"iTi-FrameGo/internal/library/routemeta"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
@@ -22,6 +22,7 @@ type ResourceInfo struct {
 	Module   string `json:"module"`   // 模块
 	Resource string `json:"resource"` // 资源
 	Action   string `json:"action"`   // 操作
+	MatchType string `json:"matchType"` // 匹配类型
 	Path     string `json:"path"`     // 路由路径
 	Method   string `json:"method"`   // HTTP方法
 	Summary  string `json:"summary"`  // 接口描述
@@ -76,17 +77,19 @@ func (c *Collector) collectFromRoutes(ctx context.Context) ([]ResourceInfo, erro
 			continue
 		}
 
-		module, resource, action := parsePermissionCode(route.Permission)
+		normalizedCode := authorizer.NormalizePermissionCode(route.Permission)
+		module, resource, action := parsePermissionCode(normalizedCode)
 		resources = append(resources, ResourceInfo{
-			Code:     route.Permission,
+			Code:     normalizedCode,
 			Module:   module,
 			Resource: resource,
 			Action:   action,
+			MatchType: consts.ResourceMatchTypeAPI,
 			Path:     route.Handler.Router.Uri,
 			Method:   route.Handler.Router.Method,
 			Summary:  route.Summary,
 			Tags:     route.Tags,
-			Source:   consts.ResourceSourceAPI,
+			Source:   consts.ResourceSourceRoute,
 		})
 	}
 
@@ -95,17 +98,7 @@ func (c *Collector) collectFromRoutes(ctx context.Context) ([]ResourceInfo, erro
 }
 
 func parsePermissionCode(permissionCode string) (module, resource, action string) {
-	parts := strings.Split(permissionCode, ".")
-	if len(parts) >= 1 {
-		module = parts[0]
-	}
-	if len(parts) >= 2 {
-		resource = parts[1]
-	}
-	if len(parts) >= 3 {
-		action = strings.Join(parts[2:], ".")
-	}
-	return
+	return authorizer.SplitPermissionCode(permissionCode)
 }
 
 // saveToDatabase 保存权限码到数据库
@@ -115,7 +108,7 @@ func (c *Collector) saveToDatabase(ctx context.Context, resources []ResourceInfo
 
 	var existingResources []entity.SysResources
 	err := dao.SysResources.Ctx(ctx).
-		Where(dao.SysResources.Columns().Source, consts.ResourceSourceAPI).
+		WhereIn(dao.SysResources.Columns().Source, []string{consts.ResourceSourceRoute, "api"}).
 		Fields(
 			dao.SysResources.Columns().Id,
 			dao.SysResources.Columns().Path,
@@ -145,11 +138,12 @@ func (c *Collector) saveToDatabase(ctx context.Context, resources []ResourceInfo
 			Module:    res.Module,
 			Resource:  res.Resource,
 			Action:    res.Action,
+			MatchType: res.MatchType,
 			Path:      res.Path,
 			Method:    res.Method,
 			Summary:   res.Summary,
 			Tags:      res.Tags,
-			Source:    consts.ResourceSourceAPI,
+			Source:    consts.ResourceSourceRoute,
 			Status:    1,
 			UpdatedAt: now,
 		}

@@ -59,18 +59,18 @@ func TestCollectFromRoutes(t *testing.T) {
 	for _, resource := range resources {
 		resourceMap[resource.Code] = resource
 	}
-	listResource, ok := resourceMap["system.user.list"]
+	listResource, ok := resourceMap["system:user:list"]
 	if !ok {
 		t.Fatalf("missing list resource: %+v", resources)
 	}
 	if listResource.Module != "system" || listResource.Resource != "user" || listResource.Action != "list" {
 		t.Fatalf("unexpected split result: %+v", listResource)
 	}
-	exportResource, ok := resourceMap["system.user.export.batch"]
+	exportResource, ok := resourceMap["system:user:export:batch"]
 	if !ok {
 		t.Fatalf("missing export resource: %+v", resources)
 	}
-	if exportResource.Action != "export.batch" {
+	if exportResource.Action != "export:batch" {
 		t.Fatalf("unexpected export split result: %+v", exportResource)
 	}
 }

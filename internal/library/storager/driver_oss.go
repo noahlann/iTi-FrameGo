@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 
 	"iTi-FrameGo/internal/model"
 
@@ -113,9 +115,39 @@ func (d *OssDriver) InitiateMultipartUpload(ctx context.Context, objectKey strin
 	}
 
 	return &MultipartUpload{
-		UploadId:  d.encodeUploadId(imur.UploadID, objectKey),
-		ObjectKey: objectKey,
+		UploadId:       d.encodeUploadId(imur.UploadID, objectKey),
+		ObjectKey:      objectKey,
+		ProviderUpload: imur.UploadID,
 	}, nil
+}
+
+func (d *OssDriver) CreateDirectMultipartUpload(
+	ctx context.Context,
+	objectKey string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	managed, err := d.InitiateMultipartUpload(ctx, objectKey, opts...)
+	if err != nil {
+		return nil, err
+	}
+	directUpload, buildErr := d.buildDirectMultipartUpload(ctx, managed.UploadId, partSize, totalParts)
+	if buildErr != nil {
+		_ = d.AbortMultipartUpload(ctx, managed.UploadId)
+		return nil, buildErr
+	}
+	return directUpload, nil
+}
+
+func (d *OssDriver) ResumeDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	return d.buildDirectMultipartUpload(ctx, uploadId, partSize, totalParts)
 }
 
 // UploadPart 上传分片
@@ -150,25 +182,37 @@ func (d *OssDriver) UploadPart(ctx context.Context, uploadId string, partNumber 
 // ListParts 列出已上传的分片
 func (d *OssDriver) ListParts(ctx context.Context, uploadId string) ([]UploadPartResult, error) {
 	ossUploadId, objectKey := d.decodeUploadId(uploadId)
-
-	lsRes, err := d.bucket.ListUploadedParts(oss.InitiateMultipartUploadResult{
-		UploadID: ossUploadId,
-		Key:      objectKey,
-	})
-	if err != nil {
-		return nil, err
+	parts := make([]UploadPartResult, 0)
+	partNumberMarker := 0
+	for {
+		options := make([]oss.Option, 0, 1)
+		if partNumberMarker > 0 {
+			options = append(options, oss.PartNumberMarker(partNumberMarker))
+		}
+		lsRes, err := d.bucket.ListUploadedParts(oss.InitiateMultipartUploadResult{
+			UploadID: ossUploadId,
+			Key:      objectKey,
+		}, options...)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range lsRes.UploadedParts {
+			parts = append(parts, UploadPartResult{
+				PartNumber: p.PartNumber,
+				ETag:       strings.Trim(p.ETag, `"`),
+				Size:       int64(p.Size),
+			})
+		}
+		if !lsRes.IsTruncated || lsRes.NextPartNumberMarker == "" {
+			break
+		}
+		nextMarker, convErr := strconv.Atoi(lsRes.NextPartNumberMarker)
+		if convErr != nil || nextMarker <= partNumberMarker {
+			break
+		}
+		partNumberMarker = nextMarker
 	}
-
-	parts := make([]UploadPartResult, 0, len(lsRes.UploadedParts))
-	for _, p := range lsRes.UploadedParts {
-		parts = append(parts, UploadPartResult{
-			PartNumber: p.PartNumber,
-			ETag:       p.ETag,
-			Size:       int64(p.Size),
-		})
-	}
-
-	return parts, nil
+	return sortPartsByNumber(parts), nil
 }
 
 // CompleteMultipartUpload 完成分片上传
@@ -217,4 +261,46 @@ func (d *OssDriver) decodeUploadId(uploadId string) (ossUploadId, objectKey stri
 		}
 	}
 	return uploadId, ""
+}
+
+func (d *OssDriver) buildDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+) (*DirectMultipartUpload, error) {
+	if totalParts <= 0 {
+		totalParts = 1
+	}
+	uploadID, objectKey := d.decodeUploadId(uploadId)
+	uploadURLs := make([]string, 0, totalParts)
+	for partNumber := 1; partNumber <= totalParts; partNumber++ {
+		signedURL, signErr := d.bucket.SignURL(
+			objectKey,
+			oss.HTTPPut,
+			3600,
+			oss.AddParam("partNumber", strconv.Itoa(partNumber)),
+			oss.AddParam("uploadId", uploadID),
+		)
+		if signErr != nil {
+			return nil, signErr
+		}
+		uploadURLs = append(uploadURLs, signedURL)
+	}
+	uploadedParts, err := d.ListParts(ctx, uploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &DirectMultipartUpload{
+		UploadId:       uploadId,
+		ObjectKey:      objectKey,
+		Provider:       DriverOss,
+		ProviderUpload: uploadID,
+		ChunkSize:      partSize,
+		TotalParts:     totalParts,
+		UploadURLs:     uploadURLs,
+		Headers:        map[string]string{},
+		Credential:     map[string]any{},
+		UploadedParts:  uploadedParts,
+	}, nil
 }

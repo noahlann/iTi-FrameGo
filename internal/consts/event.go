@@ -6,10 +6,16 @@ const (
 	EventConfigChanged = "config.changed" // 配置变更事件
 
 	// 权限相关事件
-	EventRolePermissionUpdated = "role.permission.updated" // 角色权限更新
-	EventRoleCreated           = "role.created"            // 角色创建
-	EventRoleDeleted           = "role.deleted"            // 角色删除
-	EventUserRoleChanged       = "user.role.changed"       // 用户角色变更
+	EventRoleResourcesChanged = "role.resources.changed"  // 角色资源权限变更
+	EventRoleMenusChanged     = "role.menus.changed"      // 角色菜单变更
+	EventRoleDataScopeChanged = "role.data_scope.changed" // 角色数据范围变更
+	EventRoleCreated          = "role.created"            // 角色创建
+	EventRoleDeleted          = "role.deleted"            // 角色删除
+	EventUserRolesChanged     = "user.roles.changed"      // 用户角色变更
+	EventMenuChanged          = "menu.changed"            // 菜单定义变更
+	EventResourceChanged      = "resource.changed"        // 资源定义变更
+	EventDeptChanged          = "dept.changed"            // 部门变更
+	EventPostChanged          = "post.changed"            // 岗位变更
 )
 
 // EventLogStatus 事件日志状态

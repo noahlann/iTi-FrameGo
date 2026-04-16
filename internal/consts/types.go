@@ -21,6 +21,7 @@ const (
 	TypeSliceString = "[]string"
 	TypeSliceInt    = "[]int"
 	TypeSliceInt64  = "[]int64"
+	TypeJSONArray   = "json_array"
 )
 
 // Types 所有支持的类型列表
@@ -32,4 +33,5 @@ var Types = []string{
 	TypeBool,
 	TypeDate, TypeDateTime,
 	TypeSliceString, TypeSliceInt, TypeSliceInt64,
+	TypeJSONArray,
 }

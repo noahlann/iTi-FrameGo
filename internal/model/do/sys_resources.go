@@ -17,6 +17,7 @@ type SysResources struct {
 	Module    any         // 模块名称（如：system）
 	Resource  any         // 资源名称（如：user）
 	Action    any         // 操作名称（如：list, create, update, delete）
+	MatchType any         // 匹配类型：api/action
 	Path      any         // 路由路径
 	Method    any         // HTTP方法
 	Summary   any         // 接口描述

@@ -13,9 +13,8 @@ type MenuQueryInp struct {
 	basedto.StatusInp
 	Keyword  string `json:"keyword" dc:"关键字（菜单名称）"`
 	Name     string `json:"name" dc:"菜单名称"`
-	Type     string `json:"type" dc:"菜单类型：menu-菜单，button-按钮"`
+	Type     string `json:"type" dc:"菜单类型：catalog/menu/external"`
 	Pid      string `json:"pid" dc:"父菜单ID"`
-	AuthCode string `json:"authCode" dc:"权限编码"`
 	basedto.CreatedAtRangeInp
 }
 
@@ -38,7 +37,6 @@ type MenuTreeNode struct {
 	Type      string          `json:"type" dc:"菜单类型"`
 	Path      string          `json:"path" dc:"路径"`
 	Component string          `json:"component" dc:"组件"`
-	AuthCode  string          `json:"authCode" dc:"权限编码"`
 	Sort      int             `json:"sort" dc:"排序"`
 	Status    int             `json:"status" dc:"状态"`
 	Metadata  *gjson.Json     `json:"metadata" dc:"元数据"`
@@ -49,11 +47,10 @@ type MenuTreeNode struct {
 type MenuCreateInp struct {
 	Pid       string      `json:"pid" dc:"父菜单ID"`
 	Name      string      `json:"name" v:"required|length:1,50" dc:"菜单名称"`
-	Type      string      `json:"type" v:"required|in:menu,button" dc:"菜单类型：menu-菜单，button-按钮"`
+	Type      string      `json:"type" v:"required|in:catalog,menu,external" dc:"菜单类型：catalog/menu/external"`
 	Path      string      `json:"path" dc:"路径"`
 	Component string      `json:"component" dc:"组件"`
 	Redirect  string      `json:"redirect" dc:"跳转"`
-	AuthCode  string      `json:"authCode" dc:"权限编码"`
 	Sort      int         `json:"sort" dc:"排序"`
 	Metadata  *gjson.Json `json:"metadata" dc:"元数据（图标、是否隐藏等）"`
 	Status    *int        `json:"status" dc:"状态：0-禁用 1-启用"`
@@ -65,11 +62,10 @@ type MenuUpdateInp struct {
 	Id        string      `json:"id" p:"id" dc:"菜单ID"`
 	Pid       *string     `json:"pid" dc:"父菜单ID"`
 	Name      *string     `json:"name" v:"length:1,50" dc:"菜单名称"`
-	Type      *string     `json:"type" v:"in:menu,button" dc:"菜单类型"`
+	Type      *string     `json:"type" v:"in:catalog,menu,external" dc:"菜单类型"`
 	Path      *string     `json:"path" dc:"路径"`
 	Component *string     `json:"component" dc:"组件"`
 	Redirect  *string     `json:"redirect" dc:"跳转"`
-	AuthCode  *string     `json:"authCode" dc:"权限编码"`
 	Sort      *int        `json:"sort" dc:"排序"`
 	Metadata  *gjson.Json `json:"metadata" dc:"元数据"`
 	basedto.StatusInp

@@ -21,30 +21,44 @@ type SysUserSocialDao struct {
 
 // SysUserSocialColumns defines and stores column names for the table sys_user_social.
 type SysUserSocialColumns struct {
-	Id          string // 主键ID
-	UserId      string // 用户ID
-	Provider    string // 提供商(wechat等)
-	OpenId      string // 开放ID
-	UnionId     string // 联合ID(微信等提供商需要)
-	Nickname    string // 用户昵称
-	Avatar      string // 头像地址
-	RawUserInfo string // 原始用户信息数据
-	CreatedAt   string // 创建时间
-	UpdatedAt   string // 更新时间
+	Id           string // 主键ID
+	UserId       string // 用户ID
+	ProviderKey  string // 提供商标识
+	ProviderType string // 提供商类型 oauth2/miniapp/platform
+	AppId        string // 应用标识
+	Subject      string // 稳定主体标识
+	OpenId       string // 开放ID
+	UnionId      string // 联合ID
+	Nickname     string // 用户昵称
+	Avatar       string // 头像地址
+	ProfileJson  string // 归一化用户信息
+	ClaimsJson   string // 已验证声明
+	BoundAt      string // 绑定时间
+	LastLoginAt  string // 最近登录时间
+	Status       string // 状态 0禁用 1启用
+	CreatedAt    string // 创建时间
+	UpdatedAt    string // 更新时间
 }
 
 // sysUserSocialColumns holds the columns for the table sys_user_social.
 var sysUserSocialColumns = SysUserSocialColumns{
-	Id:          "id",
-	UserId:      "user_id",
-	Provider:    "provider",
-	OpenId:      "open_id",
-	UnionId:     "union_id",
-	Nickname:    "nickname",
-	Avatar:      "avatar",
-	RawUserInfo: "raw_user_info",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
+	Id:           "id",
+	UserId:       "user_id",
+	ProviderKey:  "provider_key",
+	ProviderType: "provider_type",
+	AppId:        "app_id",
+	Subject:      "subject",
+	OpenId:       "open_id",
+	UnionId:      "union_id",
+	Nickname:     "nickname",
+	Avatar:       "avatar",
+	ProfileJson:  "profile_json",
+	ClaimsJson:   "claims_json",
+	BoundAt:      "bound_at",
+	LastLoginAt:  "last_login_at",
+	Status:       "status",
+	CreatedAt:    "created_at",
+	UpdatedAt:    "updated_at",
 }
 
 // NewSysUserSocialDao creates and returns a new DAO object for table data access.

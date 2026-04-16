@@ -14,9 +14,10 @@ type ResourceQueryInp struct {
 	Module   string `json:"module" dc:"模块名称"`
 	Resource string `json:"resource" dc:"资源名称"`
 	Action   string `json:"action" dc:"操作名称"`
+	MatchType string `json:"matchType" dc:"匹配类型：api/action"`
 	Path     string `json:"path" dc:"路由路径"`
 	Method   string `json:"method" dc:"HTTP方法"`
-	Source   string `json:"source" dc:"来源：api-接口自动收集，manual-手动维护"`
+	Source   string `json:"source" dc:"来源：route-接口自动收集，manual-手动维护"`
 	Tags     string `json:"tags" dc:"标签"`
 	basedto.CreatedAtRangeInp
 }
@@ -38,12 +39,13 @@ type ResourceCreateInp struct {
 	Module   string `json:"module" v:"required|length:1,50" dc:"模块名称"`
 	Resource string `json:"resource" v:"required|length:1,50" dc:"资源名称"`
 	Action   string `json:"action" v:"required|length:1,50" dc:"操作名称"`
+	MatchType string `json:"matchType" v:"required|in:api,action" dc:"匹配类型：api/action"`
 	Path     string `json:"path" dc:"路由路径"`
 	Method   string `json:"method" dc:"HTTP方法"`
 	Summary  string `json:"summary" dc:"接口描述"`
 	Tags     string `json:"tags" dc:"标签"`
 	Status   *int   `json:"status" dc:"状态：0-禁用 1-启用"`
-	Source   string `json:"source" dc:"来源：api-接口自动收集，manual-手动维护"`
+	Source   string `json:"source" dc:"来源：route-接口自动收集，manual-手动维护"`
 }
 
 // 更新资源输入参数
@@ -53,6 +55,7 @@ type ResourceUpdateInp struct {
 	Module   *string `json:"module" v:"length:1,50" dc:"模块名称"`
 	Resource *string `json:"resource" v:"length:1,50" dc:"资源名称"`
 	Action   *string `json:"action" v:"length:1,50" dc:"操作名称"`
+	MatchType *string `json:"matchType" v:"in:api,action" dc:"匹配类型：api/action"`
 	Path     *string `json:"path" dc:"路由路径"`
 	Method   *string `json:"method" dc:"HTTP方法"`
 	Summary  *string `json:"summary" dc:"接口描述"`

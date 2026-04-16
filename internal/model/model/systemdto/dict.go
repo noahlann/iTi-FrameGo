@@ -32,7 +32,7 @@ type DictTypeDetailModel struct {
 type DictTypeCreateInp struct {
 	Name    string `json:"name" v:"required|length:1,50" dc:"类型名称"`
 	Code    string `json:"code" v:"required|length:1,50" dc:"类型编码"`
-	I18nKey string `json:"i18nKey" dc:"国际化键"`
+	I18NKey string `json:"i18nKey" dc:"国际化键"`
 	Sort    int    `json:"sort" dc:"排序"`
 	Status  *int   `json:"status" dc:"状态：0-禁用 1-启用"`
 	Desc    string `json:"desc" dc:"描述"`
@@ -84,7 +84,7 @@ type DictDataDetailModel struct {
 type DictDataCreateInp struct {
 	TypeCode  string `json:"typeCode" v:"required" dc:"类型编码"`
 	Label     string `json:"label" v:"required|length:1,50" dc:"标签"`
-	I18nKey   string `json:"i18nKey" dc:"国际化键"`
+	I18NKey   string `json:"i18nKey" dc:"国际化键"`
 	Value     string `json:"value" v:"required|length:1,100" dc:"值"`
 	ValueType string `json:"valueType" dc:"值类型：string,int,uint,bool,datetime,date"`
 	ListClass string `json:"listClass" dc:"回显样式"`

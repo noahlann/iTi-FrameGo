@@ -28,7 +28,6 @@ type SysMenuColumns struct {
 	Path      string // 路径
 	Component string // 组件
 	Redirect  string // 跳转
-	AuthCode  string // 权限编码
 	Sort      string // 排序
 	Metadata  string // 元数据
 	Status    string // 状态：0-禁用 1-启用
@@ -48,7 +47,6 @@ var sysMenuColumns = SysMenuColumns{
 	Path:      "path",
 	Component: "component",
 	Redirect:  "redirect",
-	AuthCode:  "auth_code",
 	Sort:      "sort",
 	Metadata:  "metadata",
 	Status:    "status",

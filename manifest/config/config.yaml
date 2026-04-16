@@ -1,0 +1,203 @@
+# iTiFrame-Go 系统配置
+system:
+  # 应用名称，可选：string，默认为iTiFrame-Go
+  appName: "iTiFrame-Go"
+  # debug开关，开启后接口出现错误时会向前端输出堆栈信息，可选：false|true，默认为true
+  debug: true
+  # gf运行模式，可选：not-set|develop|testing|staging|product。product模式下后台【开发工具】菜单自动隐藏
+  mode: "develop"
+  # IP归属地解析方法，可选：cz88|whois，默认为whois
+  ipMethod: "whois"
+  # 是否为演示系统，可选：false|true
+  isDemo: false
+  # 全局请求日志
+  log:
+    enabled: true # 日志开关，可选：false|true，默认为true
+    queue: true # 是否启用队列，启用时需要配置队列信息，可选：false|true，默认为true
+    skipCode: [] # 不记录的状态码，如： ["0", "-1"]
+  # 系统日志，用于在后台统计异常日志
+  serveLog:
+    enabled: true # 日志开关，可选：false|true，默认为true
+    queue: true # 是否启用队列，启用时需要配置队列信息，可选：false|true，默认为true
+    levelFormat: ["WARN", "ERRO", "FATA", "PANI"] # 需要记录的等级
+  # 国际化
+  i18n:
+    enabled: true # 国际化开关，可选：false|true，默认为true
+    defaultLanguage: "zh-CN" # 默认使用语言，可选：zh-CN|zh-TW|en，默认为zh-CN
+
+scheduler:
+  enabled: true
+  scanInterval: 5          # DB扫描间隔（秒）
+  workerPoolSize: 20       # 执行线程池大小
+  misfireThreshold: 300    # misfire判定阈值（秒）
+  logRetentionDays: 30     # 日志保留天数
+
+# 统一默认日志配置
+defaultLogger: &defaultLogger
+  level: "all"
+  flags: 42
+  file: "{Y-m-d}.log" # 日志文件格式。默认为"{Y-m-d}.log"
+  stdoutColorDisabled: false # 关闭终端的颜色打印。可选：false|true，默认false
+  writerColorEnable: false # 日志文件是否带上颜色。可选：false|true，默认false，表示不带颜色
+  rotateExpire: "7d" # 日志保留天数
+  rotateBackupLimit: 2 # 最大备份数量
+  rotateBackupCompress: 2 # 日志文件压缩级别，0-9,9最高
+
+# gf配置,https://goframe.org/docs/web/server-config-file-template
+server:
+  address: ":8000" # 本地监听地址。默认":8000"，多个地址以","号分隔。例如："192.168.2.3:8000,10.0.3.10:8001"
+  openapiPath: "/api.json" # OpenAPI接口文档地址
+  swaggerPath: "/docs" # 内置SwaggerUI展示地址
+  serverRoot: "resource/public" # 静态文件服务的目录根路径，配置时自动开启静态文件服务。
+  DumpRouterMap: true # 是否在Server启动时打印所有的路由列表。
+  logPath: "logs/server" # 服务日志保存路径
+  ErrorStack: true # 当Server捕获到异常时是否记录堆栈信息到日志中。默认为true
+  ErrorLogEnabled: true # 是否记录异常日志信息到日志中。默认为true
+  errorLogPattern: "error/{Y-m-d}.log" # 异常错误日志文件格式。默认为"error-{Ymd}.log"
+  accessLogEnabled: true # 是否记录访问日志。默认为false
+  accessLogPattern: "access/{Y-m-d}.log" # 访问日志文件格式。默认为"access-{Ymd}.log"
+  maxHeaderBytes: "100KB" # 请求头大小限制，请求头包括客户端提交的Cookie数据，默认设置为100KB
+  clientMaxBodySize: "200MB" # 客户端提交的Body大小限制，同时也影响文件上传大小，默认设置为200MB
+  serverAgent: "iTi HTTP Server" # 服务端Agent信息。默认为"iTi HTTP Server"
+  # PProf配置
+  pprofEnabled: true # 是否开启PProf性能调试特性。默认为false
+  pprofPattern: "/pprof" # 开启PProf时有效，表示PProf特性的页面访问路径，对当前Server绑定的所有域名有效。
+  # 服务日志配置
+  logger:
+    path: "logs/server" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+
+# 日志配置 https://goframe.org/docs/core/glog-config
+logger:
+  # 全局日志：g.Log()
+  path: "logs/logger" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+  <<: *defaultLogger
+  # 定时任务：g.Log("cron")
+  cron:
+    path: "logs/cron" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+  # 消息队列：g.Log("cron")
+  queue:
+    path: "logs/queue" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+  # tcp服务器：g.Log("tcpServer")
+  tcpServer:
+    path: "logs/tcpServer" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+  # tcp客户端：g.Log("tcpClient")
+  tcpClient:
+    path: "logs/tcpClient" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+
+# Viewer. 配置参考：https://goframe.org/pages/viewpage.action?pageId=1114335
+viewer:
+  paths: "resource/template"
+  defaultFile: "index.html"
+  delimiters: ["@{", "}"]
+  homeLayout: "home/index.html"
+
+# https://goframe.org/docs/core/gdb-config-file
+database:
+  logger:
+    path: "logs/database" # 日志文件路径。默认为空，表示关闭，仅输出到终端
+    <<: *defaultLogger
+    stdout: true
+  default:
+    link: "mysql:root:root@tcp(127.0.0.1:3307)/iti-go?loc=Local&parseTime=true"
+    debug: false # (可选)开启调试模式
+    dryRun: false # (可选)ORM空跑(只读不写)
+    createdAt: "created_at" # (可选)自动创建时间字段名称
+    updatedAt: "updated_at" # (可选)自动更新时间字段名称
+    deletedAt: "deleted_at" # (可选)软删除时间字段名称
+    timeMaintainDisabled: false # (可选)是否完全关闭时间更新特性，为true时CreatedAt/UpdatedAt/DeletedAt都将失效
+
+# Redis. 配置参考：https://goframe.org/pages/viewpage.action?pageId=1114217
+redis:
+  # 默认
+  default:
+    address: "127.0.0.1:6379"
+    db: "2"
+    pass: ""
+    idleTimeout: "20"
+  # Token的RedisDB
+  token:
+    address: "127.0.0.1:6379"
+    db: "0"
+    pass: ""
+    idleTimeout: "20"
+
+# 缓存驱动
+cache:
+  adapter: "redis" # 缓存驱动方式，支持：memory|redis|file，不填默认memory
+  fileDir: "./storage/cache" # 文件缓存路径，adapter=file时必填
+
+# jwt配置
+token:
+  default: &defaultToken
+    storageType: "redis" # 存储类型 memory|redis
+    tokenName: "Authorization" # Token名称（同时也是Cookie名称）
+    timeout: 86400 # Token超时时间（单位：秒，-1代表永不过期）
+    maxRefresh: -1 # Token自动续期触发阈值（单位：秒，当剩余有效期低于该值时触发异步续期 -1或0代表不限制）
+    renewInterval: -1 # Token最小续期间隔（单位：秒，同一个Token在此时间内只会续期一次 -1或0代表不限制）
+    activeTimeout: 1800 # Token最低活跃频率（单位：秒），如果Token超过此时间没有访问，则会被冻结。-1代表不限制，永不冻结
+    isConcurrent: true # 是否允许同一账号并发登录（为true时允许一起登录，为false时新登录挤掉旧登录）
+    isShare: false # 在多人登录同一账号时，是否共用一个Token（为true时所有登录共用一个Token，为false时每次登录新建一个Token）
+    maxLoginCount: 3 # 同一账号最大登录数量，-1代表不限（只有在IsConcurrent=true，IsShare=false时此配置才有效）
+    isReadBody: true # 是否尝试从body/query里读取token, 默认true
+    isReadHeader: true # 是否尝试从header里读取token，默认true
+    isReadCookie: true # 是否尝试从cookie里读取token, 默认true
+    tokenStyle: "tik" # uuid|simple|random32|random64|random128|jwt|hash|timestamp|tik
+    dataRefreshPeriod: 0 # 自动续签（单位：秒），-1代表不自动续签
+    tokenSessionCheckLogin: false # Token-Session在登录时是否检查（true=登录时验证是否被踢下线，false=不作此检查）
+    autoRenew: true # 是否自动续期（每次验证Token时，都会延长Token的有效期）
+    refreshEnabled: false # 是否启用refresh token
+    refreshStrategy: "rotate" # refresh策略，可选：rotate|reuse
+    jwtSecretKey: "noahlan2333" # JWT密钥（只有TokenStyle=JWT时，此配置才生效）
+    isLog: true # 是否输出操作日志
+    isPrintBanner: false # 是否打印启动 Banner（默认：true）
+    keyPrefix: "default:" # 存储键前缀，用于Redis隔离（默认："satoken:"） 为空则会与java端互通
+    # cookieConfig: # Cookie配置
+    #   domain: "" # 作用域
+    #   path: "/" # 路径
+    #   secure: false # 是否只在HTTPS下生效
+    #   httpOnly: true # 是否禁止JS操作Cookie
+    #   sameSite: "Lax" # SameSite属性（Strict、Lax、None）
+    #   maxAge: 0 # 过期时间（单位：秒）
+    # renewPoolConfig: # 续期池配置
+    #   minSize: 100 # 最小协程数
+    #   maxSize: 2000 # 最大协程数
+    #   scaleUpRate: 0.8 # 扩容阈值
+    #   scaleDownRate: 0.3 # 缩容阈值
+    #   checkInterval: "1m" # 检查间隔
+    #   expiry: "10s" # 空闲协程过期时间
+    #   printStatusInterval: "0" # 定时打印池状态的间隔（0表示关闭）
+    #   preAlloc: false # 是否预分配内存
+    #   nonBlocking: true # 是否为非阻塞模式
+
+# 消息队列
+queue:
+  enabled: true # 队列开关，可选：true|false，默认为true
+  driver: "disk" # 队列驱动，可选：disk|redis|rocketmq|kafka，默认为disk
+  groupName: "itiframe-go" # mq群组名称
+  # 磁盘队列
+  disk:
+    path: "./storage/diskqueue" # 数据存放路径
+    batchSize: 100 # 每100条消息同步一次，batchSize和batchTime满足其一就会同步一次
+    batchTime: 1 # 每1秒消息同步一次
+    segmentSize: 10485760 # 每个topic分片数据文件最大字节，默认10M
+    segmentLimit: 3000 # 每个topic最大分片数据文件数量，超出部分将会丢弃
+  # redis，默认使用全局redis运行队列
+  redis:
+    timeout: 0 # 队列超时时间以秒为单位，0表示永不超时。如果队列在设定的超时时间内没有被消费，则会被销毁
+  rocketmq:
+    nameSrvAdders: ["127.0.0.1:9876"] # nameSrvAdder+端口，支持多个
+    accessKey: "" # 选填。如果开启了acl控制就必填
+    secretKey: "" # 选填。如果开启了acl控制就必填
+    brokerAddr: "127.0.0.1:10911" # brokerAddr+端口，选填。用于消费者订阅主题前会检查主题是否存在，不存在会自动创建。你也可以在rocketmq控制台手动创建主题
+    retry: 0 # 重试次数
+    logLevel: "info" # rocketmq日志输出级别，可选：all|close|debug|info|warn|error|fatal
+  kafka:
+    address: "127.0.0.1:9092" # kafka地址+端口
+    version: "2.0.0.0" # kafka专属配置，默认2.0.0.0
+    randClient: true # 开启随机生成clientID，可以实现启动多实例同时一起消费相同topic，加速消费能力的特性，默认为true
+    multiConsumer: true # 是否支持创建多个消费者

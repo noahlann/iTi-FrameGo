@@ -3,7 +3,7 @@
 "nos.object.identifier.required" = "Object identifier is required"
 "nos.object.info.required" = "Object information is required"
 "nos.object.notfound" = "Object not found"
-"nos.content.required" = "Upload content is required"
+"nos.file.required" = "Upload file is required"
 "nos.blob.notfound" = "Object content not found"
 "nos.thumbnail.unsupported" = "This file type does not support thumbnails"
 "nos.thumbnail.generate.failed" = "Failed to generate thumbnail"
@@ -20,6 +20,8 @@
 "nos.storage.download.failed" = "File download failed"
 "nos.storage.merge.failed" = "File merge failed"
 "nos.storage.operation.failed" = "Storage operation failed"
+"nos.access.denied" = "Access to this object is denied"
+"nos.hash.mismatch" = "File integrity check failed, please upload again"
 
 "nos.validation.upload_id.required" = "uploadId is required"
 "nos.validation.part_number.required" = "Part number is required"

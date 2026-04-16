@@ -110,12 +110,11 @@ func TestExtractDefaultsFromStruct(t *testing.T) {
 
 		defaults, err := ExtractDefaultsFromStruct(ctx, ts)
 		t.AssertNil(err)
-		t.Assert(len(defaults), 3)
+		t.Assert(len(defaults), 4)
 		t.Assert(defaults["name"], "default_name")
 		t.Assert(defaults["age"], "18")
 		t.Assert(defaults["enabled"], "true")
-		_, ok := defaults["noTag"]
-		t.Assert(ok, false)
+		t.Assert(defaults["noTag"], "")
 	})
 }
 
@@ -140,14 +139,14 @@ func TestExtractDefaultsFromStructPointerChain(t *testing.T) {
 func TestExtractDefaultsFromStructEmptyDefault(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		type TestStruct struct {
-			Ids []string `json:"ids" d:""`
+			Ids []string `json:"ids" d:"[]"`
 		}
 
 		ctx := context.Background()
 		defaults, err := ExtractDefaultsFromStruct(ctx, &TestStruct{})
 		t.AssertNil(err)
 		t.Assert(len(defaults), 1)
-		t.Assert(defaults["ids"], "")
+		t.Assert(defaults["ids"], "[]")
 	})
 }
 
@@ -156,18 +155,23 @@ func TestExtractDefaultConfigItemsFromStruct(t *testing.T) {
 		type Template struct {
 			Key string `json:"key"`
 		}
+		type Nested struct {
+			Enabled bool `json:"enabled" legacy:"nestedEnabled" d:"true"`
+		}
 		type TestStruct struct {
 			Age      int         `json:"age" d:"18"`
 			Enabled  bool        `json:"enabled" d:"true"`
-			Tags     []string    `json:"tags" d:"tag1,tag2"`
-			Ids      []string    `json:"ids" d:""`
-			Template []*Template `json:"template" d:""`
+			Tags     []string    `json:"tags" d:"[\"tag1\",\"tag2\"]"`
+			Ids      []string    `json:"ids" d:"[]"`
+			Nested   *Nested     `json:"nested" d:""`
+			Template []*Template `json:"template" d:"[]"`
+			NoTag    string      `json:"noTag"`
 		}
 
 		ctx := context.Background()
 		items, err := ExtractDefaultConfigItemsFromStruct(ctx, &TestStruct{})
 		t.AssertNil(err)
-		t.Assert(len(items), 5)
+		t.Assert(len(items), 7)
 
 		itemMap := make(map[string]DefaultConfigItem, len(items))
 		for _, item := range items {
@@ -178,7 +182,10 @@ func TestExtractDefaultConfigItemsFromStruct(t *testing.T) {
 		t.Assert(itemMap["enabled"].Type, consts.TypeBool)
 		t.Assert(itemMap["tags"].Type, consts.TypeSliceString)
 		t.Assert(itemMap["ids"].Type, consts.TypeSliceString)
-		t.Assert(itemMap["template"].Type, consts.TypeString)
-		t.Assert(itemMap["ids"].DefaultValue, "")
+		t.Assert(itemMap["nested.enabled"].Type, consts.TypeBool)
+		t.Assert(itemMap["nested.enabled"].LegacyKey, "nestedEnabled")
+		t.Assert(itemMap["template"].Type, consts.TypeJSONArray)
+		t.Assert(itemMap["ids"].DefaultValue, "[]")
+		t.Assert(itemMap["noTag"].DefaultValue, "")
 	})
 }

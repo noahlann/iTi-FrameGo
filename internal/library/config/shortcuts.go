@@ -124,6 +124,14 @@ func GetRole(ctx context.Context) (*model.RoleConfig, error) {
 	return GetStruct[*model.RoleConfig](ctx, consts.ConfigGroupRole)
 }
 
+func GetRisk(ctx context.Context) (*model.RiskConfig, error) {
+	return GetStruct[*model.RiskConfig](ctx, consts.ConfigGroupRisk)
+}
+
+func GetSocial(ctx context.Context) (*model.SocialConfig, error) {
+	return GetStruct[*model.SocialConfig](ctx, consts.ConfigGroupSocial)
+}
+
 // ========== 本地配置快捷方法 ==========
 
 // GetLog 获取日志配置（从文件配置）

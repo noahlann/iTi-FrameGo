@@ -1,10 +1,13 @@
 package storager
 
 import (
-	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
+	"strings"
 	"time"
 
 	"iTi-FrameGo/internal/model"
@@ -20,6 +23,13 @@ import (
 type QiNiuDriver struct {
 	config *model.StorageConfig
 	mac    *qbox.Mac
+}
+
+type qiniuMultipartUploadState struct {
+	UpToken   string `json:"upToken"`
+	UpHost    string `json:"upHost"`
+	ObjectKey string `json:"objectKey"`
+	UploadID  string `json:"uploadId"`
 }
 
 // NewQiNiuDriver 创建七牛云驱动
@@ -139,58 +149,175 @@ func (d *QiNiuDriver) InitiateMultipartUpload(ctx context.Context, objectKey str
 		Scope: d.config.QiNiuBucket + ":" + objectKey,
 	}
 	upToken := putPolicy.UploadToken(d.mac)
-
-	// 七牛云使用 token 作为上传凭证，编码到 uploadId 中
-	return &MultipartUpload{
-		UploadId:  d.encodeUploadId(upToken, objectKey),
-		ObjectKey: objectKey,
-	}, nil
-}
-
-// UploadPart 上传分片
-func (d *QiNiuDriver) UploadPart(ctx context.Context, uploadId string, partNumber int, reader io.Reader, size int64) (*UploadPartResult, error) {
-	upToken, objectKey := d.decodeUploadId(uploadId)
-
 	storageConfig, err := d.getStorageRegionConfig()
 	if err != nil {
 		return nil, err
 	}
-
-	// 七牛 ResumeUploaderV2.Put 需要 io.ReaderAt，先读取到内存
-	data, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, errs.Wrap(ErrUploadFailed, err)
-	}
-	readerAt := bytes.NewReader(data)
-
 	resumeUploader := storage.NewResumeUploaderV2(storageConfig)
-	ret := storage.PutRet{}
-
-	putExtra := storage.RputV2Extra{
-		PartSize: int64(len(data)),
-	}
-
-	err = resumeUploader.Put(ctx, &ret, upToken, objectKey, readerAt, int64(len(data)), &putExtra)
+	upHost, err := resumeUploader.UpHost(d.config.QiNiuAccessKey, d.config.QiNiuBucket)
 	if err != nil {
+		return nil, err
+	}
+	initRet := storage.InitPartsRet{}
+	if err = resumeUploader.InitParts(ctx, upToken, upHost, d.config.QiNiuBucket, objectKey, true, &initRet); err != nil {
+		return nil, err
+	}
+	state := qiniuMultipartUploadState{
+		UpToken:   upToken,
+		UpHost:    upHost,
+		ObjectKey: objectKey,
+		UploadID:  initRet.UploadID,
+	}
+	return &MultipartUpload{
+		UploadId:       d.encodeUploadId(state),
+		ObjectKey:      objectKey,
+		ProviderUpload: initRet.UploadID,
+	}, nil
+}
+
+func (d *QiNiuDriver) CreateDirectMultipartUpload(
+	ctx context.Context,
+	objectKey string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	managed, err := d.InitiateMultipartUpload(ctx, objectKey, opts...)
+	if err != nil {
+		return nil, err
+	}
+	directUpload, buildErr := d.buildDirectMultipartUpload(ctx, managed.UploadId, partSize, totalParts)
+	if buildErr != nil {
+		return nil, buildErr
+	}
+	return directUpload, nil
+}
+
+func (d *QiNiuDriver) ResumeDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	return d.buildDirectMultipartUpload(ctx, uploadId, partSize, totalParts)
+}
+
+// UploadPart 上传分片
+func (d *QiNiuDriver) UploadPart(ctx context.Context, uploadId string, partNumber int, reader io.Reader, size int64) (*UploadPartResult, error) {
+	state, err := d.decodeUploadId(uploadId)
+	if err != nil {
+		return nil, err
+	}
+	storageConfig, err := d.getStorageRegionConfig()
+	if err != nil {
+		return nil, err
+	}
+	resumeUploader := storage.NewResumeUploaderV2(storageConfig)
+	partRet := storage.UploadPartsRet{}
+	if err = resumeUploader.UploadParts(
+		ctx,
+		state.UpToken,
+		state.UpHost,
+		d.config.QiNiuBucket,
+		state.ObjectKey,
+		true,
+		state.UploadID,
+		int64(partNumber),
+		"",
+		&partRet,
+		reader,
+		int(size),
+	); err != nil {
 		return nil, err
 	}
 
 	return &UploadPartResult{
 		PartNumber: partNumber,
-		ETag:       ret.Hash,
-		Size:       int64(len(data)),
+		ETag:       partRet.Etag,
+		Size:       size,
 	}, nil
 }
 
-// ListParts 列出已上传的分片（七牛云不直接支持，返回空）
 func (d *QiNiuDriver) ListParts(ctx context.Context, uploadId string) ([]UploadPartResult, error) {
-	return make([]UploadPartResult, 0), nil
+	state, err := d.decodeUploadId(uploadId)
+	if err != nil {
+		return nil, err
+	}
+	parts := make([]UploadPartResult, 0)
+	partNumberMarker := int64(0)
+	for {
+		endpoint, endpointErr := d.buildListPartsEndpoint(state, partNumberMarker)
+		if endpointErr != nil {
+			return nil, endpointErr
+		}
+		request, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if reqErr != nil {
+			return nil, reqErr
+		}
+		request.Header.Set("Authorization", "UpToken "+state.UpToken)
+		response, doErr := http.DefaultClient.Do(request)
+		if doErr != nil {
+			return nil, doErr
+		}
+		var listed struct {
+			PartNumberMarker int64 `json:"partNumberMarker"`
+			Parts            []struct {
+				PartNumber int64  `json:"partNumber"`
+				Etag       string `json:"etag"`
+				Size       int64  `json:"size"`
+			} `json:"parts"`
+		}
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			response.Body.Close()
+			return nil, fmt.Errorf("qiniu list parts failed with status %d", response.StatusCode)
+		}
+		if err = json.NewDecoder(response.Body).Decode(&listed); err != nil {
+			response.Body.Close()
+			return nil, err
+		}
+		response.Body.Close()
+		for _, part := range listed.Parts {
+			parts = append(parts, UploadPartResult{
+				PartNumber: int(part.PartNumber),
+				ETag:       part.Etag,
+				Size:       part.Size,
+			})
+		}
+		if listed.PartNumberMarker == 0 || listed.PartNumberMarker == partNumberMarker {
+			break
+		}
+		partNumberMarker = listed.PartNumberMarker
+	}
+	return sortPartsByNumber(parts), nil
 }
 
-// CompleteMultipartUpload 完成分片上传（七牛云在 UploadPart 中已自动完成）
+// CompleteMultipartUpload 完成分片上传
 func (d *QiNiuDriver) CompleteMultipartUpload(ctx context.Context, uploadId string, parts []CompletePart) (string, error) {
-	_, objectKey := d.decodeUploadId(uploadId)
-	return objectKey, nil
+	state, err := d.decodeUploadId(uploadId)
+	if err != nil {
+		return "", err
+	}
+	storageConfig, err := d.getStorageRegionConfig()
+	if err != nil {
+		return "", err
+	}
+	resumeUploader := storage.NewResumeUploaderV2(storageConfig)
+	progresses := make([]storage.UploadPartInfo, 0, len(parts))
+	for _, part := range parts {
+		progresses = append(progresses, storage.UploadPartInfo{
+			Etag:       part.ETag,
+			PartNumber: int64(part.PartNumber),
+		})
+	}
+	ret := storage.PutRet{}
+	err = resumeUploader.CompleteParts(ctx, state.UpToken, state.UpHost, &ret, d.config.QiNiuBucket, state.ObjectKey, true, state.UploadID, &storage.RputV2Extra{
+		Progresses: progresses,
+	})
+	if err != nil {
+		return "", errs.Wrap(ErrMergeFailed, err)
+	}
+	return state.ObjectKey, nil
 }
 
 // AbortMultipartUpload 取消分片上传
@@ -199,17 +326,87 @@ func (d *QiNiuDriver) AbortMultipartUpload(ctx context.Context, uploadId string)
 	return nil
 }
 
-// encodeUploadId 编码 uploadId
-func (d *QiNiuDriver) encodeUploadId(token, objectKey string) string {
-	return token + "|" + objectKey
+func (d *QiNiuDriver) encodeUploadId(state qiniuMultipartUploadState) string {
+	payload, _ := json.Marshal(state)
+	return base64.RawURLEncoding.EncodeToString(payload)
 }
 
-// decodeUploadId 解码 uploadId
-func (d *QiNiuDriver) decodeUploadId(uploadId string) (token, objectKey string) {
-	for i := 0; i < len(uploadId); i++ {
-		if uploadId[i] == '|' {
-			return uploadId[:i], uploadId[i+1:]
-		}
+func (d *QiNiuDriver) decodeUploadId(uploadId string) (qiniuMultipartUploadState, error) {
+	var state qiniuMultipartUploadState
+	payload, err := base64.RawURLEncoding.DecodeString(uploadId)
+	if err != nil {
+		return state, err
 	}
-	return uploadId, ""
+	if err = json.Unmarshal(payload, &state); err != nil {
+		return state, err
+	}
+	return state, nil
+}
+
+func (d *QiNiuDriver) buildDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+) (*DirectMultipartUpload, error) {
+	state, err := d.decodeUploadId(uploadId)
+	if err != nil {
+		return nil, err
+	}
+	if totalParts <= 0 {
+		totalParts = 1
+	}
+	encodedObjectKey := base64.URLEncoding.EncodeToString([]byte(state.ObjectKey))
+	baseURL := strings.TrimRight(state.UpHost, "/")
+	uploadURLs := make([]string, 0, totalParts)
+	for partNumber := 1; partNumber <= totalParts; partNumber++ {
+		uploadURLs = append(
+			uploadURLs,
+			fmt.Sprintf(
+				"%s/buckets/%s/objects/%s/uploads/%s/%d",
+				baseURL,
+				d.config.QiNiuBucket,
+				encodedObjectKey,
+				state.UploadID,
+				partNumber,
+			),
+		)
+	}
+	uploadedParts, err := d.ListParts(ctx, uploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &DirectMultipartUpload{
+		UploadId:       uploadId,
+		ObjectKey:      state.ObjectKey,
+		Provider:       DriverQiNiu,
+		ProviderUpload: state.UploadID,
+		ChunkSize:      partSize,
+		TotalParts:     totalParts,
+		UploadURLs:     uploadURLs,
+		Headers: map[string]string{
+			"Authorization": "UpToken " + state.UpToken,
+		},
+		Credential: map[string]any{
+			"upHost":   state.UpHost,
+			"upToken":  state.UpToken,
+			"uploadId": state.UploadID,
+		},
+		UploadedParts: uploadedParts,
+	}, nil
+}
+
+func (d *QiNiuDriver) buildListPartsEndpoint(state qiniuMultipartUploadState, partNumberMarker int64) (string, error) {
+	query := "max-parts=1000"
+	if partNumberMarker > 0 {
+		query += fmt.Sprintf("&part-number_marker=%d", partNumberMarker)
+	}
+	return fmt.Sprintf(
+		"%s/buckets/%s/objects/%s/uploads/%s?%s",
+		strings.TrimRight(state.UpHost, "/"),
+		d.config.QiNiuBucket,
+		base64.URLEncoding.EncodeToString([]byte(state.ObjectKey)),
+		state.UploadID,
+		query,
+	), nil
 }

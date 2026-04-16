@@ -22,15 +22,16 @@ type SysConfigDao struct {
 // SysConfigColumns defines and stores column names for the table sys_config.
 type SysConfigColumns struct {
 	Id           string // 配置ID
-	Group        string // 配置分组
-	Name         string // 配置名称
-	Type         string // 键值类型:string,int,uint,bool,datetime,date
-	Key          string // 参数键名
-	Value        string // 参数键值
+	GroupCode    string // 配置分组
+	Name         string // 字段名称
+	Type         string // 值类型
+	FieldPath    string // 字段路径
+	Value        string // 当前值，NULL表示回退默认值
 	Sort         string // 排序
 	Desc         string // 描述
+	Remark       string // 备注
 	Status       string // 状态：0-禁用 1-启用
-	IsDefault    string // 是否为系统默认
+	IsSecret     string // 是否敏感字段
 	DefaultValue string // 默认值
 	CreatedAt    string // 创建时间
 	CreatedBy    string // 创建人ID
@@ -41,15 +42,16 @@ type SysConfigColumns struct {
 // sysConfigColumns holds the columns for the table sys_config.
 var sysConfigColumns = SysConfigColumns{
 	Id:           "id",
-	Group:        "group",
+	GroupCode:    "group_code",
 	Name:         "name",
 	Type:         "type",
-	Key:          "key",
+	FieldPath:    "field_path",
 	Value:        "value",
 	Sort:         "sort",
 	Desc:         "desc",
+	Remark:       "remark",
 	Status:       "status",
-	IsDefault:    "is_default",
+	IsSecret:     "is_secret",
 	DefaultValue: "default_value",
 	CreatedAt:    "created_at",
 	CreatedBy:    "created_by",

@@ -18,7 +18,6 @@ type SysMenu struct {
 	Path      string      `json:"path"      orm:"path"       description:"路径"`
 	Component string      `json:"component" orm:"component"  description:"组件"`
 	Redirect  string      `json:"redirect"  orm:"redirect"   description:"跳转"`
-	AuthCode  string      `json:"authCode"  orm:"auth_code"  description:"权限编码"`
 	Sort      int         `json:"sort"      orm:"sort"       description:"排序"`
 	Metadata  *gjson.Json `json:"metadata"  orm:"metadata"   description:"元数据"`
 	Status    int         `json:"status"    orm:"status"     description:"状态：0-禁用 1-启用"`

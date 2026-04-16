@@ -43,6 +43,7 @@ type Manager struct {
 	ctx           context.Context
 	drivers       map[string]StorageDriver
 	factories     map[string]DriverFactory
+	capabilityProfiles map[string]DriverCapabilityProfile
 	defaultName   string
 	defaultDriver StorageDriver
 	localDriver   *LocalDriver
@@ -110,6 +111,7 @@ func Init(ctx context.Context) {
 	m.defaultName = driverName
 	m.config = cfg
 	m.factories = builtinFactories(m)
+	m.capabilityProfiles = builtinCapabilityProfiles()
 
 	// 始终优先创建 LocalDriver（其他驱动可能依赖它）
 	if driverName != DriverLocal {
@@ -256,11 +258,11 @@ func (m *Manager) InitiateManagedMultipartUpload(ctx context.Context, objectKey 
 }
 
 func (m *Manager) UploadManagedPart(ctx context.Context, uploadId string, partNumber int,
-	reader io.Reader, size int64) (*UploadPartStatus, error) {
+	reader io.Reader, size int64, fingerprints ...string) (*UploadPartStatus, error) {
 	if m == nil || m.multipart == nil {
 		return nil, ErrDriverInitFailed
 	}
-	return m.multipart.UploadPart(ctx, uploadId, partNumber, reader, size)
+	return m.multipart.UploadPart(ctx, uploadId, partNumber, reader, size, fingerprints...)
 }
 
 func (m *Manager) CompleteManagedMultipartUpload(ctx context.Context, uploadId string) (string, error) {
@@ -282,6 +284,13 @@ func (m *Manager) GetManagedUploadProgress(ctx context.Context, uploadId string)
 		return nil, ErrDriverInitFailed
 	}
 	return m.multipart.Progress(ctx, uploadId)
+}
+
+func (m *Manager) RecoverManagedMultipartUpload(ctx context.Context, uploadId, driverName, objectKey string, totalParts int) (*UploadProgress, error) {
+	if m == nil || m.multipart == nil {
+		return nil, ErrDriverInitFailed
+	}
+	return m.multipart.Recover(ctx, uploadId, driverName, objectKey, totalParts)
 }
 
 // ---- 工具 ----
@@ -313,6 +322,7 @@ func newBootstrapManager(ctx context.Context) *Manager {
 		ctx:           ctx,
 		drivers:       make(map[string]StorageDriver),
 		factories:     make(map[string]DriverFactory),
+		capabilityProfiles: builtinCapabilityProfiles(),
 		defaultName:   DriverLocal,
 		defaultDriver: localDriver,
 		localDriver:   localDriver,

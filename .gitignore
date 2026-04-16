@@ -16,8 +16,11 @@ manifest/output/
 temp/
 temp.yaml
 bin
-**/config/config.yaml
+# **/config/config.yaml
 *.exe*
 logs/
 storage/
 .gocache/
+*debug_bin*
+resource/public/multipart/
+resource/public/nos/

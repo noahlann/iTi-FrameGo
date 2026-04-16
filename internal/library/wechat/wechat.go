@@ -17,13 +17,16 @@ func GetOfficialAccount(ctx context.Context) *officialaccount.OfficialAccount {
 	if err != nil {
 		return nil
 	}
+	if cfg == nil || cfg.OfficialAccount == nil {
+		return nil
+	}
 
 	wc := wechat.NewWechat()
 	return wc.GetOfficialAccount(&offConfig.Config{
-		AppID:          cfg.OfficialAppID,
-		AppSecret:      cfg.OfficialAppSecret,
-		Token:          cfg.OfficialToken,
-		EncodingAESKey: cfg.OfficialEncodingAESKey,
+		AppID:          cfg.OfficialAccount.OfficialAppID,
+		AppSecret:      cfg.OfficialAccount.OfficialAppSecret,
+		Token:          cfg.OfficialAccount.OfficialToken,
+		EncodingAESKey: cfg.OfficialAccount.OfficialEncodingAESKey,
 		Cache:          NewCache(ctx),
 	})
 }

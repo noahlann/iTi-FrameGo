@@ -5,19 +5,24 @@ import (
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
 	ierrs "iTi-FrameGo/internal/errors"
+	"iTi-FrameGo/internal/library/authorizer"
 	"iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
+	"iTi-FrameGo/internal/model"
 	"iTi-FrameGo/internal/model/do"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/eventdto"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/errs"
+	"strings"
 
 	"github.com/gogf/gf/v2/container/gset"
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/text/gstr"
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/gogf/gf/v2/util/guid"
@@ -25,12 +30,27 @@ import (
 
 type sSysRole struct{}
 
+type roleOperator struct {
+	ID       string
+	Username string
+}
+
 func NewSysRole() *sSysRole {
 	return &sSysRole{}
 }
 
 func init() {
 	service.RegisterSysRole(NewSysRole())
+}
+
+func currentRoleOperator(ctx context.Context) roleOperator {
+	if user := token.GetFullUser(ctx); user != nil {
+		return roleOperator{
+			ID:       user.Id,
+			Username: user.Username,
+		}
+	}
+	return roleOperator{}
 }
 
 // ListOrPage 获取角色列表或分页
@@ -96,42 +116,45 @@ func (s *sSysRole) Detail(ctx context.Context, id string) (res *systemdto.RoleDe
 		SysRole: role,
 	}
 
-	// 获取父角色名称
-	if role.ParentId != "" && role.ParentId != "0" {
-		var parent *entity.SysRole
-		err = dao.SysRole.Ctx(ctx).Fields(dao.SysRole.Columns().Name).WherePri(role.ParentId).Scan(&parent)
-		if err == nil && parent != nil {
-			res.ParentName = parent.Name
-		}
-	}
-
-	// 获取角色关联的菜单ID
-	var roleMenus []*entity.SysRoleMenu
-	err = dao.SysRoleMenu.Ctx(ctx).
-		Where(dao.SysRoleMenu.Columns().RoleId, id).
-		Scan(&roleMenus)
-	if err == nil {
-		menuIds := make([]string, 0, len(roleMenus))
-		for _, rm := range roleMenus {
-			menuIds = append(menuIds, rm.MenuId)
-		}
-		res.MenuIds = menuIds
-	}
-
-	// 获取角色关联的资源权限码
-	var roleResources []*entity.SysRoleResource
-	err = dao.SysRoleResource.Ctx(ctx).
-		Where(dao.SysRoleResource.Columns().RoleId, id).
-		Scan(&roleResources)
-	if err == nil {
-		resourceCodes := make([]string, 0, len(roleResources))
-		for _, rr := range roleResources {
-			resourceCodes = append(resourceCodes, rr.ResourceCode)
-		}
-		res.ResourceCodes = resourceCodes
-	}
+	res.ParentName, _ = s.getRoleParentName(ctx, role.ParentId)
 
 	return
+}
+
+// AuthorizationDetail 获取角色授权详情
+func (s *sSysRole) AuthorizationDetail(ctx context.Context, id string) (res *systemdto.RoleAuthorizationDetailModel, err error) {
+	role, err := s.GetRoleById(ctx, id)
+	if err != nil {
+		return nil, errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
+	}
+
+	parentName, _ := s.getRoleParentName(ctx, role.ParentId)
+	menuIds, err := s.getRoleMenuIds(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	resourceGrants, err := s.getRoleResourceGrants(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	res = &systemdto.RoleAuthorizationDetailModel{
+		RoleId:         role.Id,
+		RoleName:       role.Name,
+		RoleCode:       role.Code,
+		ParentId:       role.ParentId,
+		ParentName:     parentName,
+		Status:         role.Status,
+		UpdatedAt:      "",
+		MenuIds:        menuIds,
+		DataScope:      role.DataScope,
+		DataScopeValue: roleJSONToMap(role.DataScopeValue),
+		ResourceGrants: resourceGrants,
+	}
+	if role.UpdatedAt != nil {
+		res.UpdatedAt = role.UpdatedAt.String()
+	}
+	return res, nil
 }
 
 // Create 创建角色
@@ -149,15 +172,16 @@ func (s *sSysRole) Create(ctx context.Context, in *systemdto.RoleCreateInp) erro
 
 	// 构建角色数据
 	role := &do.SysRole{
-		Id:        guid.S(),
-		ParentId:  in.ParentId,
-		Name:      in.Name,
-		Code:      in.Code,
-		DataScope: in.DataScope,
-		Sort:      in.Sort,
-		Status:    consts.StatusEnabled,
-		Desc:      in.Desc,
-		Remark:    in.Remark,
+		Id:             guid.S(),
+		ParentId:       in.ParentId,
+		Name:           in.Name,
+		Code:           in.Code,
+		DataScope:      consts.DataScopeAll,
+		DataScopeValue: nil,
+		Sort:           in.Sort,
+		Status:         consts.StatusEnabled,
+		Desc:           in.Desc,
+		Remark:         in.Remark,
 	}
 
 	if in.Status != nil {
@@ -168,22 +192,6 @@ func (s *sSysRole) Create(ctx context.Context, in *systemdto.RoleCreateInp) erro
 	err = s.CreateRole(ctx, role)
 	if err != nil {
 		return errs.WrapIfNoCode(ierrs.ErrSysRoleCreateFailed, err)
-	}
-
-	// 关联菜单
-	if len(in.MenuIds) > 0 {
-		err = s.updateRoleMenus(ctx, gconv.String(role.Id), in.MenuIds)
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysRoleMenuRelationCreateFailed, err)
-		}
-	}
-
-	// 关联资源权限
-	if len(in.ResourceCodes) > 0 {
-		err = s.updateRoleResources(ctx, gconv.String(role.Id), in.ResourceCodes)
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysRoleResourceRelationCreateFailed, err)
-		}
 	}
 
 	return nil
@@ -207,38 +215,67 @@ func (s *sSysRole) Update(ctx context.Context, in *systemdto.RoleUpdateInp) erro
 
 	// 构建更新数据
 	role := &do.SysRole{
-		ParentId:  in.ParentId,
-		Name:      in.Name,
-		Code:      in.Code,
-		DataScope: in.DataScope,
-		Sort:      in.Sort,
-		Status:    in.Status,
-		Desc:      in.Desc,
-		Remark:    in.Remark,
+		ParentId:       in.ParentId,
+		Name:           in.Name,
+		Code:           in.Code,
+		DataScope:      in.DataScope,
+		DataScopeValue: in.DataScopeValue,
+		Sort:           in.Sort,
+		Status:         in.Status,
+		Desc:           in.Desc,
+		Remark:         in.Remark,
 	}
 
 	// 更新角色
-	err := s.UpdateRole(ctx, in.Id, role)
-	if err != nil {
+	if err := s.UpdateRole(ctx, in.Id, role); err != nil {
 		return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 	}
 
-	// 更新菜单关联
-	if in.MenuIds != nil {
-		err = s.updateRoleMenus(ctx, in.Id, in.MenuIds)
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysRoleMenuRelationUpdateFailed, err)
-		}
+	return nil
+}
+
+func (s *sSysRole) UpdateMenus(ctx context.Context, in *systemdto.RoleMenusUpdateInp) error {
+	if err := s.updateRoleMenus(ctx, in.Id, in.MenuIds); err != nil {
+		return errs.Wrap(ierrs.ErrSysRoleMenuRelationUpdateFailed, err)
+	}
+	return nil
+}
+
+func (s *sSysRole) UpdateDataScope(ctx context.Context, in *systemdto.RoleDataScopeUpdateInp) error {
+	oldRole, err := s.GetRoleById(ctx, in.Id)
+	if err != nil {
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
 	}
 
-	// 更新资源权限关联
-	if in.ResourceCodes != nil {
-		err = s.updateRoleResources(ctx, in.Id, in.ResourceCodes)
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysRoleResourceRelationUpdateFailed, err)
-		}
+	role := &do.SysRole{
+		DataScope:      &in.DataScope,
+		DataScopeValue: in.DataScopeValue,
+	}
+	if err = s.UpdateRole(ctx, in.Id, role); err != nil {
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleUpdateFailed, err)
 	}
 
+	operator := currentRoleOperator(ctx)
+	payload := &eventdto.RoleDataScopeChangedPayload{
+		RoleId:         in.Id,
+		RoleCode:       oldRole.Code,
+		RoleName:       oldRole.Name,
+		DataScope:      in.DataScope,
+		DataScopeValue: roleJSONToMap(in.DataScopeValue),
+		OperatorId:     operator.ID,
+		OperatorName:   operator.Username,
+		Extra:          map[string]interface{}{},
+	}
+	if _, publishErr := event.PublishSync(consts.EventRoleDataScopeChanged, payload, event.WithContext(ctx)); publishErr != nil {
+		return errs.Wrap(ierrs.GenericOperationFailed("角色数据权限变更事件"), publishErr)
+	}
+	return nil
+}
+
+func (s *sSysRole) UpdateResourceGrants(ctx context.Context, in *systemdto.RoleResourceGrantsUpdateInp) error {
+	if err := s.updateRoleResources(ctx, in.Id, buildRoleResourceGrants(in.ResourceGrants)); err != nil {
+		return errs.Wrap(ierrs.ErrSysRoleResourceRelationUpdateFailed, err)
+	}
 	return nil
 }
 
@@ -292,7 +329,12 @@ func (s *sSysRole) CheckCode(ctx context.Context, in *systemdto.RoleCheckCodeInp
 
 // updateRoleMenus 更新角色菜单关联
 func (s *sSysRole) updateRoleMenus(ctx context.Context, roleId string, menuIds []string) error {
-	return dao.SysRoleMenu.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	role, err := s.GetRoleById(ctx, roleId)
+	if err != nil {
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
+	}
+
+	err = dao.SysRoleMenu.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 删除旧的关联
 		_, err := dao.SysRoleMenu.Ctx(ctx).TX(tx).
 			Where(dao.SysRoleMenu.Columns().RoleId, roleId).
@@ -318,13 +360,36 @@ func (s *sSysRole) updateRoleMenus(ctx context.Context, roleId string, menuIds [
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	operator := currentRoleOperator(ctx)
+	payload := &eventdto.RoleMenusChangedPayload{
+		RoleId:       roleId,
+		RoleCode:     role.Code,
+		RoleName:     role.Name,
+		MenuIds:      append([]string(nil), menuIds...),
+		OperatorId:   operator.ID,
+		OperatorName: operator.Username,
+		Extra:        map[string]interface{}{},
+	}
+	if _, publishErr := event.PublishSync(consts.EventRoleMenusChanged, payload, event.WithContext(ctx)); publishErr != nil {
+		return errs.Wrap(ierrs.GenericOperationFailed("角色菜单变更事件"), publishErr)
+	}
+	return nil
 }
 
 // updateRoleResources 更新角色资源权限关联
-func (s *sSysRole) updateRoleResources(ctx context.Context, roleId string, resourceCodes []string) error {
-	return dao.SysRoleResource.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+func (s *sSysRole) updateRoleResources(ctx context.Context, roleId string, grants []model.RoleResourceGrant) error {
+	role, err := s.GetRoleById(ctx, roleId)
+	if err != nil {
+		return errs.WrapIfNoCode(ierrs.ErrSysRoleQueryFailed, err)
+	}
+
+	err = dao.SysRoleResource.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 删除旧的关联
-		_, err := dao.SysRoleResource.Ctx(ctx).TX(tx).
+		_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).
 			Where(dao.SysRoleResource.Columns().RoleId, roleId).
 			Delete()
 		if err != nil {
@@ -332,22 +397,167 @@ func (s *sSysRole) updateRoleResources(ctx context.Context, roleId string, resou
 		}
 
 		// 添加新的关联
-		if len(resourceCodes) > 0 {
-			data := make([]map[string]interface{}, 0, len(resourceCodes))
-			for _, code := range resourceCodes {
+		if len(grants) > 0 {
+			now := gtime.Now()
+			data := make([]map[string]interface{}, 0, len(grants))
+			for _, grant := range grants {
+				code := authorizer.NormalizePermissionCode(grant.ResourceCode)
+				if code == "" {
+					continue
+				}
 				data = append(data, map[string]interface{}{
-					dao.SysRoleResource.Columns().RoleId:       roleId,
-					dao.SysRoleResource.Columns().ResourceCode: code,
+					dao.SysRoleResource.Columns().Id:            guid.S(),
+					dao.SysRoleResource.Columns().RoleId:        roleId,
+					dao.SysRoleResource.Columns().RoleCode:      role.Code,
+					dao.SysRoleResource.Columns().ResourceCode:  code,
+					dao.SysRoleResource.Columns().Effect:        normalizeRoleGrantEffect(grant.Effect),
+					dao.SysRoleResource.Columns().ConditionExpr: strings.TrimSpace(grant.ConditionExpr),
+					dao.SysRoleResource.Columns().ScopeMode:     normalizeRoleGrantScopeMode(grant.ScopeMode),
+					dao.SysRoleResource.Columns().ScopeValue:    gjson.New(grant.ScopeValue),
+					dao.SysRoleResource.Columns().CreatedAt:     now,
+					dao.SysRoleResource.Columns().UpdatedAt:     now,
 				})
 			}
-			_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).Data(data).Insert()
-			if err != nil {
-				return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
+			if len(data) > 0 {
+				_, err = dao.SysRoleResource.Ctx(ctx).TX(tx).Data(data).Insert()
+				if err != nil {
+					return errs.WrapIfNoCode(ierrs.ErrSysRoleRebuildFailed, err)
+				}
 			}
 		}
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	authorizer.InvalidateRoleSnapshots(ctx, roleId)
+
+	operator := currentRoleOperator(ctx)
+
+	payload := &eventdto.RolePermissionPayload{
+		RoleId:       roleId,
+		RoleCode:     role.Code,
+		RoleName:     role.Name,
+		Resources:    toEventRoleResources(grants),
+		OperatorId:   operator.ID,
+		OperatorName: operator.Username,
+		Extra:        map[string]interface{}{},
+	}
+	if _, publishErr := event.PublishSync(consts.EventRoleResourcesChanged, payload, event.WithContext(ctx)); publishErr != nil {
+		return errs.Wrap(ierrs.ErrSysRolePermissionUpdateEventPublishFailed, publishErr)
+	}
+	return nil
+}
+
+func buildRoleResourceGrants(grants []systemdto.RoleResourceGrantDTO) []model.RoleResourceGrant {
+	result := make([]model.RoleResourceGrant, 0, len(grants))
+	for _, grant := range grants {
+		if code := authorizer.NormalizePermissionCode(grant.ResourceCode); code != "" {
+			grant.ResourceCode = code
+			grant.Effect = normalizeRoleGrantEffect(grant.Effect)
+			grant.ScopeMode = normalizeRoleGrantScopeMode(grant.ScopeMode)
+			grant.ConditionExpr = strings.TrimSpace(grant.ConditionExpr)
+			result = append(result, grant)
+		}
+	}
+	return result
+}
+
+func normalizeRoleGrantEffect(effect string) string {
+	if strings.TrimSpace(effect) == consts.PermissionEffectDeny {
+		return consts.PermissionEffectDeny
+	}
+	return consts.PermissionEffectAllow
+}
+
+func normalizeRoleGrantScopeMode(scopeMode string) string {
+	switch strings.TrimSpace(scopeMode) {
+	case "", consts.ScopeModeInherit:
+		return consts.ScopeModeInherit
+	case consts.ScopeModeAll:
+		return consts.ScopeModeAll
+	case consts.ScopeModeDept:
+		return consts.ScopeModeDept
+	case consts.ScopeModeDeptAndSub:
+		return consts.ScopeModeDeptAndSub
+	case consts.ScopeModeSelf:
+		return consts.ScopeModeSelf
+	case consts.ScopeModeCustom:
+		return consts.ScopeModeCustom
+	default:
+		return consts.ScopeModeInherit
+	}
+}
+
+func roleJSONToMap(value *gjson.Json) map[string]any {
+	if value == nil {
+		return map[string]any{}
+	}
+	return value.MapStrAny()
+}
+
+func toEventRoleResources(grants []model.RoleResourceGrant) []eventdto.RoleResourceItem {
+	result := make([]eventdto.RoleResourceItem, 0, len(grants))
+	for _, grant := range grants {
+		result = append(result, eventdto.RoleResourceItem{
+			ResourceCode:  grant.ResourceCode,
+			Effect:        grant.Effect,
+			ConditionExpr: grant.ConditionExpr,
+			ScopeMode:     grant.ScopeMode,
+			ScopeValue:    grant.ScopeValue,
+		})
+	}
+	return result
+}
+
+func (s *sSysRole) getRoleParentName(ctx context.Context, parentId string) (string, error) {
+	if parentId == "" || parentId == "0" {
+		return "", nil
+	}
+	var parent *entity.SysRole
+	if err := dao.SysRole.Ctx(ctx).Fields(dao.SysRole.Columns().Name).WherePri(parentId).Scan(&parent); err != nil {
+		return "", err
+	}
+	if parent == nil {
+		return "", nil
+	}
+	return parent.Name, nil
+}
+
+func (s *sSysRole) getRoleMenuIds(ctx context.Context, roleId string) ([]string, error) {
+	var roleMenus []*entity.SysRoleMenu
+	if err := dao.SysRoleMenu.Ctx(ctx).
+		Where(dao.SysRoleMenu.Columns().RoleId, roleId).
+		Scan(&roleMenus); err != nil {
+		return nil, err
+	}
+	menuIds := make([]string, 0, len(roleMenus))
+	for _, rm := range roleMenus {
+		menuIds = append(menuIds, rm.MenuId)
+	}
+	return menuIds, nil
+}
+
+func (s *sSysRole) getRoleResourceGrants(ctx context.Context, roleId string) ([]model.RoleResourceGrant, error) {
+	var roleResources []*entity.SysRoleResource
+	if err := dao.SysRoleResource.Ctx(ctx).
+		Where(dao.SysRoleResource.Columns().RoleId, roleId).
+		Scan(&roleResources); err != nil {
+		return nil, err
+	}
+	resourceGrants := make([]model.RoleResourceGrant, 0, len(roleResources))
+	for _, rr := range roleResources {
+		resourceGrants = append(resourceGrants, model.RoleResourceGrant{
+			ResourceCode:  authorizer.NormalizePermissionCode(rr.ResourceCode),
+			Effect:        rr.Effect,
+			ConditionExpr: strings.TrimSpace(rr.ConditionExpr),
+			ScopeMode:     rr.ScopeMode,
+			ScopeValue:    roleJSONToMap(rr.ScopeValue),
+		})
+	}
+	return resourceGrants, nil
 }
 
 // GetRoleById 根据ID获取角色
@@ -574,7 +784,10 @@ func (s *sSysRole) GetAllRolesByIds(ctx context.Context, roleIds []string) ([]*e
 	if !roleCfg.InheritEnabled {
 		// 未启用继承，只返回直接角色
 		var roles []*entity.SysRole
-		err = dao.SysRole.Ctx(ctx).WhereIn(dao.SysRole.Columns().Id, roleIds).Scan(&roles)
+		err = dao.SysRole.Ctx(ctx).
+			WhereIn(dao.SysRole.Columns().Id, roleIds).
+			Where(dao.SysRole.Columns().Status, consts.StatusEnabled).
+			Scan(&roles)
 		if err != nil {
 			return nil, errs.Wrap(ierrs.ErrSysRoleQueryFailed, err)
 		}

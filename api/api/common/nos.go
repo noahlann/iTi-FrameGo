@@ -8,7 +8,8 @@ import (
 
 type ObjectUploadReq struct {
 	g.Meta      `path:"/nos/objects" tags:"Nos" method:"post" mime:"multipart/form-data" summary:"上传对象（支持多文件）"`
-	Contents    ghttp.UploadFiles `json:"contents" type:"file" dc:"上传内容，支持多文件"`
+	File        *ghttp.UploadFile `json:"file" type:"file" dc:"单文件上传内容"`
+	Files       ghttp.UploadFiles `json:"files" type:"file" dc:"多文件上传内容"`
 	Driver      string            `json:"driver" dc:"存储驱动，不传则用默认驱动"`
 	VirtualPath string            `json:"virtualPath" dc:"虚拟路径"`
 	Tags        string            `json:"tags" dc:"标签JSON字符串"`
@@ -20,10 +21,20 @@ type ObjectUploadRes struct {
 	*commondto.NosObjectUploadModel
 }
 
+type ObjectUploadPreflightReq struct {
+	g.Meta `path:"/nos/objects/preflight" tags:"Nos" method:"post" summary:"普通上传秒传预检"`
+	commondto.NosObjectPreflightInp
+}
+
+type ObjectUploadPreflightRes struct {
+	g.Meta `mime:"application/json"`
+	*commondto.NosObjectPreflightModel
+}
+
 type ObjectOverwriteReq struct {
 	g.Meta   `path:"/nos/objects/{objectId}/content" tags:"Nos" method:"post" mime:"multipart/form-data" summary:"覆盖对象内容"`
 	ObjectId string            `json:"objectId" p:"objectId" in:"path"`
-	Content  *ghttp.UploadFile `json:"content" type:"file" dc:"内容"`
+	File     *ghttp.UploadFile `json:"file" type:"file" dc:"文件"`
 }
 
 type ObjectOverwriteRes struct {
@@ -32,7 +43,7 @@ type ObjectOverwriteRes struct {
 }
 
 type MultipartInitiateReq struct {
-	g.Meta `path:"/nos/uploads/multipart/initiate" tags:"Nos" method:"post" summary:"初始化分片上传"`
+	g.Meta `path:"/nos/uploads/initiate" tags:"Nos" method:"post" summary:"初始化上传会话"`
 	commondto.NosMultipartInitiateInp
 }
 
@@ -42,11 +53,12 @@ type MultipartInitiateRes struct {
 }
 
 type MultipartUploadPartReq struct {
-	g.Meta     `path:"/nos/uploads/multipart/{uploadId}/parts/{partNumber}" tags:"Nos" method:"put" mime:"multipart/form-data" summary:"上传分片"`
+	g.Meta     `path:"/nos/uploads/{uploadId}/parts/{partNumber}" tags:"Nos" method:"post" mime:"multipart/form-data" summary:"上传分片(form-data)"`
 	UploadId   string            `json:"uploadId" p:"uploadId" in:"path"`
-	PartNumber int               `json:"partNumber" p:"partNumber" in:"path" v:"|min:1#nos.validation.part_number.required|nos.validation.part_number.min"`
+	PartNumber int               `json:"partNumber" p:"partNumber" in:"path" v:"min:1#nos.validation.part_number.required|nos.validation.part_number.min"`
 	Size       int64             `json:"size" dc:"分片大小，不传则按上传内容大小"`
-	Content    *ghttp.UploadFile `json:"content" type:"file" dc:"分片内容"`
+	Sha256     string            `json:"sha256" dc:"分片SHA256，用于秒传校验"`
+	File       *ghttp.UploadFile `json:"file" type:"file" dc:"分片文件"`
 }
 
 type MultipartUploadPartRes struct {
@@ -55,7 +67,7 @@ type MultipartUploadPartRes struct {
 }
 
 type MultipartProgressReq struct {
-	g.Meta   `path:"/nos/uploads/multipart/{uploadId}/progress" tags:"Nos" method:"get" summary:"分片上传进度"`
+	g.Meta   `path:"/nos/uploads/{uploadId}/progress" tags:"Nos" method:"get" summary:"分片上传进度"`
 	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
 }
 
@@ -66,8 +78,9 @@ type MultipartProgressRes struct {
 }
 
 type MultipartCompleteReq struct {
-	g.Meta   `path:"/nos/uploads/multipart/{uploadId}/complete" tags:"Nos" method:"post" summary:"完成分片上传"`
-	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
+	g.Meta   `path:"/nos/uploads/{uploadId}/complete" tags:"Nos" method:"post" summary:"完成上传会话"`
+	UploadId string                           `json:"uploadId" p:"uploadId" in:"path"`
+	Parts    []*commondto.NosMultipartCompletePart `json:"parts" dc:"direct multipart parts"`
 }
 
 type MultipartCompleteRes struct {
@@ -76,12 +89,46 @@ type MultipartCompleteRes struct {
 }
 
 type MultipartAbortReq struct {
-	g.Meta   `path:"/nos/uploads/multipart/{uploadId}" tags:"Nos" method:"delete" summary:"取消分片上传"`
+	g.Meta   `path:"/nos/uploads/{uploadId}" tags:"Nos" method:"delete" summary:"取消上传会话"`
 	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
 }
 
 type MultipartAbortRes struct {
 	g.Meta `mime:"application/json"`
+}
+
+type UploadContentReq struct {
+	g.Meta   `path:"/nos/uploads/{uploadId}/content" tags:"Nos" method:"post" mime:"multipart/form-data" summary:"上传会话内容(form-data)"`
+	UploadId string            `json:"uploadId" p:"uploadId" in:"path"`
+	File     *ghttp.UploadFile `json:"file" type:"file" dc:"文件内容"`
+}
+
+type UploadContentRes struct {
+	g.Meta `mime:"application/json"`
+	*commondto.NosMultipartCompleteModel
+}
+
+type StreamUploadContentReq struct {
+	g.Meta   `path:"/nos/stream/uploads/{uploadId}/content" tags:"Nos" method:"put" mime:"application/octet-stream" summary:"上传会话内容(stream)"`
+	UploadId string `json:"uploadId" p:"uploadId" in:"path"`
+}
+
+type StreamUploadContentRes struct {
+	g.Meta `mime:"application/json"`
+	*commondto.NosMultipartCompleteModel
+}
+
+type StreamMultipartUploadPartReq struct {
+	g.Meta     `path:"/nos/stream/uploads/{uploadId}/parts/{partNumber}" tags:"Nos" method:"put" mime:"application/octet-stream" summary:"上传分片(stream)"`
+	UploadId   string `json:"uploadId" p:"uploadId" in:"path"`
+	PartNumber int    `json:"partNumber" p:"partNumber" in:"path" v:"min:1#nos.validation.part_number.required|nos.validation.part_number.min"`
+	Size       int64  `json:"size" dc:"分片大小，不传则按Content-Length"`
+	Sha256     string `json:"sha256" dc:"分片SHA256，用于幂等校验"`
+}
+
+type StreamMultipartUploadPartRes struct {
+	g.Meta `mime:"application/json"`
+	*commondto.NosMultipartUploadPartModel
 }
 
 type ObjectPreviewReq struct {

@@ -2,21 +2,22 @@ package system
 
 import (
 	"context"
+	"strings"
+
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
 	ierrs "iTi-FrameGo/internal/errors"
+	configlib "iTi-FrameGo/internal/library/config"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/model/entity"
 	"iTi-FrameGo/internal/model/model/systemdto"
 	"iTi-FrameGo/internal/service"
 	"iTi-FrameGo/utility/errs"
-	"iTi-FrameGo/utility/types"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/gconv"
+	"github.com/gogf/gf/v2/util/guid"
 )
 
 type sSysConfig struct{}
@@ -29,27 +30,27 @@ func init() {
 	service.RegisterSysConfig(NewSysConfig())
 }
 
-// ========== 配置列表 ==========
-
-// ListOrPage 配置列表或分页
 func (s *sSysConfig) ListOrPage(ctx context.Context, in *systemdto.ConfigListInp) (*systemdto.ConfigListModel, int, error) {
 	var (
 		mod        = dao.SysConfig.Ctx(ctx)
 		cols       = dao.SysConfig.Columns()
-		list       []*systemdto.ConfigItem
+		rows       []*entity.SysConfig
 		totalCount int
 		err        error
 	)
 
-	// 条件构建
 	if in.Group != "" {
-		mod = mod.Where(cols.Group, in.Group)
+		mod = mod.Where(cols.GroupCode, in.Group)
 	}
-	if in.Key != "" {
-		mod = mod.WhereLike(cols.Key, "%"+in.Key+"%")
+	fieldPath := strings.TrimSpace(in.FieldPath)
+	if fieldPath == "" {
+		fieldPath = strings.TrimSpace(in.Key)
 	}
-	if in.Code != "" {
-		mod = mod.WhereLike(cols.Key, "%"+in.Code+"%")
+	if fieldPath == "" {
+		fieldPath = strings.TrimSpace(in.Code)
+	}
+	if fieldPath != "" {
+		mod = mod.WhereLike(cols.FieldPath, "%"+fieldPath+"%")
 	}
 	if in.Name != "" {
 		mod = mod.WhereLike(cols.Name, "%"+in.Name+"%")
@@ -61,50 +62,47 @@ func (s *sSysConfig) ListOrPage(ctx context.Context, in *systemdto.ConfigListInp
 		mod = mod.Where(cols.Status, *in.Status)
 	}
 
-	// 排序
 	mod = mod.OrderAsc(cols.Sort).OrderAsc(cols.CreatedAt)
 
-	// 分页查询
 	if in.Pagination() {
-		err = mod.Page(in.GetPage(), in.GetPageSize()).ScanAndCount(&list, &totalCount, false)
+		err = mod.Page(in.GetPage(), in.GetPageSize()).ScanAndCount(&rows, &totalCount, false)
 	} else {
-		err = mod.Scan(&list)
+		err = mod.Scan(&rows)
+		totalCount = len(rows)
 	}
-
 	if err != nil {
 		return nil, 0, errs.Wrap(ierrs.ErrSysConfigListQueryFailed, err)
 	}
 
+	list := make([]*systemdto.ConfigItem, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, configItemFromRow(row))
+	}
 	return &systemdto.ConfigListModel{List: list}, totalCount, nil
 }
 
-// ========== 配置详情 ==========
-
-// Detail 配置详情
 func (s *sSysConfig) Detail(ctx context.Context, in *systemdto.ConfigDetailInp) (*systemdto.ConfigItem, error) {
-	var item *systemdto.ConfigItem
 	cols := dao.SysConfig.Columns()
-
-	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&item); err != nil {
+	var row *entity.SysConfig
+	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&row); err != nil {
 		return nil, errs.Wrap(ierrs.ErrSysConfigDetailQueryFailed, err)
 	}
-
-	if item == nil {
+	if row == nil {
 		return nil, errs.New(ierrs.ErrSysConfigNotFound)
 	}
-
-	return item, nil
+	return configItemFromRow(row), nil
 }
 
-// ========== 配置创建 ==========
-
-// Create 创建配置
 func (s *sSysConfig) Create(ctx context.Context, in *systemdto.ConfigCreateInp) error {
-	// 检查 key 是否已存在
 	cols := dao.SysConfig.Columns()
+	fieldPath := normalizedFieldPath(in.FieldPath, in.Key)
+	if fieldPath == "" {
+		return errs.New(ierrs.ErrSysConfigGroupRequired)
+	}
+
 	count, err := dao.SysConfig.Ctx(ctx).
-		Where(cols.Group, in.Group).
-		Where(cols.Key, in.Key).
+		Where(cols.GroupCode, in.Group).
+		Where(cols.FieldPath, fieldPath).
 		Count()
 	if err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigKeyCheckFailed, err)
@@ -113,384 +111,322 @@ func (s *sSysConfig) Create(ctx context.Context, in *systemdto.ConfigCreateInp) 
 		return errs.New(ierrs.ErrSysConfigKeyExists)
 	}
 
-	// 插入数据
-	_, err = dao.SysConfig.Ctx(ctx).Data(in).Insert()
+	_, err = dao.SysConfig.Ctx(ctx).Data(g.Map{
+		cols.Id:           guid.S(),
+		cols.GroupCode:    in.Group,
+		cols.FieldPath:    fieldPath,
+		cols.Type:         in.Type,
+		cols.Name:         in.Name,
+		cols.Desc:         in.Desc,
+		cols.Remark:       in.Remark,
+		cols.DefaultValue: in.DefaultValue,
+		cols.Value:        nullableValue(in.Value),
+		cols.Sort:         in.Sort,
+		cols.Status:       inputStatus(in.Status),
+		cols.IsSecret:     in.IsSecret,
+	}).Insert()
 	if err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigCreateFailed, err)
 	}
 
-	// 审计日志
-	service.SysAuditLog().Record(ctx, &systemdto.AuditLogCreateInp{
-		Module:     "系统配置",
-		Action:     "创建配置",
-		TargetType: "config",
-		TargetId:   in.Key,
-		NewValue:   in,
-	})
-
+	publishConfigChanged(ctx, in.Group)
 	return nil
 }
 
-// ========== 配置更新 ==========
-
-// Update 更新配置
 func (s *sSysConfig) Update(ctx context.Context, in *systemdto.ConfigUpdateInp) error {
 	cols := dao.SysConfig.Columns()
-
-	// 查询旧数据（用于审计）
-	var oldData *entity.SysConfig
-	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&oldData); err != nil {
+	var row *entity.SysConfig
+	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&row); err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
-	if oldData == nil {
+	if row == nil {
 		return errs.New(ierrs.ErrSysConfigNotFound)
 	}
 
-	// 更新数据
-	_, err := dao.SysConfig.Ctx(ctx).
-		Where(cols.Id, in.Id).
-		Data(in).
-		Update()
-	if err != nil {
+	fieldPath := normalizedFieldPath(in.FieldPath, in.Key)
+	if fieldPath == "" {
+		fieldPath = row.FieldPath
+	}
+
+	if fieldPath != row.FieldPath {
+		count, err := dao.SysConfig.Ctx(ctx).
+			Where(cols.GroupCode, row.GroupCode).
+			Where(cols.FieldPath, fieldPath).
+			WhereNot(cols.Id, row.Id).
+			Count()
+		if err != nil {
+			return errs.Wrap(ierrs.ErrSysConfigKeyCheckFailed, err)
+		}
+		if count > 0 {
+			return errs.New(ierrs.ErrSysConfigKeyExists)
+		}
+	}
+
+	data := g.Map{
+		cols.FieldPath: fieldPath,
+		cols.Name:      in.Name,
+		cols.Type:      fallbackString(in.Type, row.Type),
+		cols.Desc:      in.Desc,
+		cols.Remark:    in.Remark,
+		cols.Sort:      in.Sort,
+		cols.IsSecret:  in.IsSecret,
+	}
+	if in.DefaultValue != "" || row.DefaultValue != "" {
+		data[cols.DefaultValue] = in.DefaultValue
+	}
+	if in.Value != "" {
+		data[cols.Value] = in.Value
+	}
+	if in.Status != nil {
+		data[cols.Status] = *in.Status
+	}
+
+	if _, err := dao.SysConfig.Ctx(ctx).Where(cols.Id, row.Id).Data(data).Update(); err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigUpdateFailed, err)
 	}
 
-	// 审计日志（记录变更）
-	service.SysAuditLog().Record(ctx, &systemdto.AuditLogCreateInp{
-		Module:     "系统配置",
-		Action:     "更新配置",
-		TargetType: "config",
-		TargetId:   in.Id,
-		OldValue:   oldData,
-		NewValue:   in,
-	})
-
-	// 查询更新后的值
-	var newData *entity.SysConfig
-	if err := dao.SysConfig.Ctx(ctx).Where(cols.Id, in.Id).Scan(&newData); err == nil && newData != nil {
-		// 发布配置变更事件（传递新值）
-		value := newData.Value
-		if value == "" {
-			value = newData.DefaultValue
-		}
-		event.Publish(consts.EventConfigChanged, g.Map{
-			"group": oldData.Group,
-			"key":   oldData.Key,
-			"value": types.Convert(value, newData.Type),
-		}, event.WithContext(ctx))
-	}
-
+	publishConfigChanged(ctx, row.GroupCode)
 	return nil
 }
 
-// ========== 配置删除 ==========
-
-// Delete 删除配置
 func (s *sSysConfig) Delete(ctx context.Context, in *systemdto.ConfigDeleteInp) error {
 	cols := dao.SysConfig.Columns()
-
-	// 查询要删除的配置（用于审计）
-	var configs []*entity.SysConfig
-	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&configs); err != nil {
+	var rows []*entity.SysConfig
+	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&rows); err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
-
-	// 检查是否有系统默认配置
-	for _, cfg := range configs {
-		if cfg.IsDefault {
-			return errs.New(ierrs.ErrSysConfigDefaultProtected)
-		}
-	}
-
-	// 删除
-	_, err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Delete()
-	if err != nil {
+	if _, err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Delete(); err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigDeleteFailed, err)
 	}
-
-	// 审计日志
-	for _, cfg := range configs {
-		service.SysAuditLog().Record(ctx, &systemdto.AuditLogCreateInp{
-			Module:     "系统配置",
-			Action:     "删除配置",
-			TargetType: "config",
-			TargetId:   cfg.Id,
-			OldValue:   cfg,
-		})
+	changedGroups := make(map[string]struct{})
+	for _, row := range rows {
+		changedGroups[row.GroupCode] = struct{}{}
 	}
-
+	for group := range changedGroups {
+		publishConfigChanged(ctx, group)
+	}
 	return nil
 }
 
-// ========== 配置重置 ==========
-
-// Reset 重置为默认值
 func (s *sSysConfig) Reset(ctx context.Context, in *systemdto.ConfigResetInp) error {
 	cols := dao.SysConfig.Columns()
-
-	// 查询配置
-	var configs []*entity.SysConfig
-	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&configs); err != nil {
+	var rows []*entity.SysConfig
+	if err := dao.SysConfig.Ctx(ctx).WhereIn(cols.Id, in.Ids).Scan(&rows); err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
 
-	// 批量重置
-	for _, cfg := range configs {
-		if cfg.DefaultValue == "" {
-			continue
+	for _, row := range rows {
+		if _, err := dao.SysConfig.Ctx(ctx).
+			Where(cols.Id, row.Id).
+			Data(g.Map{
+				cols.Value:     nil,
+			}).
+			Update(); err != nil {
+			return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigResetFailed, row.FieldPath), err)
 		}
-
-		oldValue := cfg.Value
-		_, err := dao.SysConfig.Ctx(ctx).
-			Where(cols.Id, cfg.Id).
-			Data(g.Map{cols.Value: cfg.DefaultValue}).
-			Update()
-		if err != nil {
-			return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigResetFailed, cfg.Key), err)
-		}
-
-		// 审计日志
-		service.SysAuditLog().Record(ctx, &systemdto.AuditLogCreateInp{
-			Module:     "系统配置",
-			Action:     "重置配置",
-			TargetType: "config",
-			TargetId:   cfg.Id,
-			OldValue:   g.Map{"value": oldValue},
-			NewValue:   g.Map{"value": cfg.DefaultValue},
-		})
-
-		// 发布配置变更事件（传递新值）
-		event.Publish(consts.EventConfigChanged, g.Map{
-			"group": cfg.Group,
-			"key":   cfg.Key,
-			"value": types.Convert(cfg.DefaultValue, cfg.Type),
-		}, event.WithContext(ctx))
 	}
 
+	changedGroups := make(map[string]struct{})
+	for _, row := range rows {
+		changedGroups[row.GroupCode] = struct{}{}
+	}
+	for group := range changedGroups {
+		publishConfigChanged(ctx, group)
+	}
 	return nil
 }
 
-// ========== 配置分组列表 ==========
-
-// GroupList 获取配置分组列表
 func (s *sSysConfig) GroupList(ctx context.Context) (*systemdto.ConfigGroupListModel, error) {
-	cols := dao.SysConfig.Columns()
-
-	var groups []*systemdto.ConfigGroup
-	err := dao.SysConfig.Ctx(ctx).
-		Fields(cols.Group, "COUNT(1) as count").
-		Group(cols.Group).
-		Scan(&groups)
+	schemas, err := configlib.Schemas()
 	if err != nil {
+		return nil, err
+	}
+
+	counts := make(map[string]int)
+	var raw []*struct {
+		GroupCode string `orm:"group_code"`
+		Count     int    `orm:"count"`
+	}
+	if err := dao.SysConfig.Ctx(ctx).
+		Fields(dao.SysConfig.Columns().GroupCode+", COUNT(1) as count").
+		Group(dao.SysConfig.Columns().GroupCode).
+		Scan(&raw); err != nil {
 		return nil, errs.Wrap(ierrs.ErrSysConfigGroupsQueryFailed, err)
 	}
-
-	// 补充分组名称
-	for _, g := range groups {
-		if name, ok := consts.ConfigGroupNames[g.Group]; ok {
-			g.Name = name
-		} else {
-			g.Name = g.Group
-		}
+	for _, item := range raw {
+		counts[item.GroupCode] = item.Count
 	}
 
-	return &systemdto.ConfigGroupListModel{List: groups}, nil
+	result := make([]*systemdto.ConfigGroup, 0, len(schemas))
+	for _, schema := range schemas {
+		result = append(result, &systemdto.ConfigGroup{
+			Group: schema.Group,
+			Name:  schema.Name,
+			Count: counts[schema.Group],
+		})
+	}
+	return &systemdto.ConfigGroupListModel{List: result}, nil
 }
 
-// ========== 按分组获取配置 ==========
-
-// GetConfigByGroup 获取指定分组的配置（返回 Map）
 func (s *sSysConfig) GetConfigByGroup(ctx context.Context, in *systemdto.GetConfigInp) (*systemdto.GetConfigModel, error) {
 	if in.Group == "" {
 		return nil, errs.New(ierrs.ErrSysConfigGroupRequired)
 	}
-
-	// 只查询必要字段
-	cols := dao.SysConfig.Columns()
-	var models []*entity.SysConfig
-
-	err := dao.SysConfig.Ctx(ctx).
-		Fields(cols.Key, cols.Value, cols.Type, cols.DefaultValue).
-		Where(cols.Group, in.Group).
-		Where(cols.Status, consts.StatusEnabled).
-		OrderAsc(cols.Sort).
-		Scan(&models)
-
+	data, err := configlib.GetMap(ctx, in.Group)
 	if err != nil {
 		return nil, errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupQueryFailed, in.Group), err)
 	}
-
-	// 数据库中没有配置
-	if len(models) == 0 {
-		return &systemdto.GetConfigModel{List: g.Map{}}, nil
-	}
-
-	// 构建配置 Map，自动填充默认值
-	res := &systemdto.GetConfigModel{List: make(g.Map, len(models))}
-	for _, v := range models {
-		// 优先使用 value，其次使用 default_value
-		finalValue := v.Value
-		if finalValue == "" {
-			finalValue = v.DefaultValue
-		}
-
-		// 类型转换
-		res.List[v.Key] = types.Convert(finalValue, v.Type)
-	}
-
-	return res, nil
+	return &systemdto.GetConfigModel{List: data}, nil
 }
 
-// ========== 按分组更新配置 ==========
-
-// UpdateByGroup 按分组更新配置
 func (s *sSysConfig) UpdateByGroup(ctx context.Context, in *systemdto.UpdateConfigInp) error {
 	if in.Group == "" {
 		return errs.New(ierrs.ErrSysConfigGroupRequired)
 	}
 
-	var (
-		mod    = dao.SysConfig.Ctx(ctx)
-		cols   = dao.SysConfig.Columns()
-		models []*entity.SysConfig
-	)
+	schema, err := configlib.Schema(in.Group)
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysConfigGroupQueryFailed, err)
+	}
+	if err = configlib.SyncConfig(ctx, in.Group); err != nil {
+		return errs.Wrap(ierrs.ErrSysConfigGroupUpdateFailed, err)
+	}
 
-	if err := mod.Where(cols.Group, in.Group).Scan(&models); err != nil {
+	flatValues, err := configlib.FlattenInputBySchema(schema, map[string]any(in.List))
+	if err != nil {
+		return errs.Wrap(ierrs.ErrSysConfigGroupUpdateFailed, err)
+	}
+	if len(flatValues) == 0 {
+		return nil
+	}
+
+	rows, err := s.groupRows(ctx, in.Group)
+	if err != nil {
 		return errs.Wrap(ierrs.ErrSysConfigQueryFailed, err)
 	}
-
-	// 优化：使用 map 提升查询效率
-	configMap := make(map[string]*entity.SysConfig, len(models))
-	for _, m := range models {
-		configMap[m.Key] = m
+	rowMap := make(map[string]*entity.SysConfig, len(rows))
+	for _, row := range rows {
+		rowMap[row.FieldPath] = row
 	}
 
-	// 构建更新后的配置数据（基于已有数据 + 更新的数据）
-	groupData := make(map[string]any, len(models)+len(in.List))
-
-	// 先填充所有现有配置
-	for _, m := range models {
-		value := m.Value
-		if value == "" {
-			value = m.DefaultValue
-		}
-		groupData[m.Key] = types.Convert(value, m.Type)
-	}
-
-	err := dao.SysConfig.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		for k, v := range in.List {
-			row := configMap[k]
+	err = dao.SysConfig.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		for fieldPath, value := range flatValues {
+			row := rowMap[fieldPath]
+			field, _ := schema.Field(fieldPath)
 			if row == nil {
-				// 配置不存在，创建新配置
-				_, err := dao.SysConfig.Ctx(ctx).Data(g.Map{
-					cols.Group:  in.Group,
-					cols.Key:    k,
-					cols.Value:  gconv.String(v),
-					cols.Name:   k,
-					cols.Type:   consts.TypeString,
-					cols.Status: consts.StatusEnabled,
-				}).Insert()
-				if err != nil {
-					return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemCreateFailed, k), err)
+				if field == nil {
+					continue
 				}
-				// 新创建的配置，直接使用输入值（类型默认为 string）
-				groupData[k] = types.Convert(gconv.String(v), consts.TypeString)
+				if _, err := dao.SysConfig.Ctx(ctx).TX(tx).Data(g.Map{
+					dao.SysConfig.Columns().Id:           guid.S(),
+					dao.SysConfig.Columns().GroupCode:    in.Group,
+					dao.SysConfig.Columns().FieldPath:    fieldPath,
+					dao.SysConfig.Columns().Type:         field.Type,
+					dao.SysConfig.Columns().Name:         field.Name,
+					dao.SysConfig.Columns().DefaultValue: field.DefaultValue,
+					dao.SysConfig.Columns().Value:        value,
+					dao.SysConfig.Columns().Sort:         0,
+					dao.SysConfig.Columns().Status:       consts.StatusEnabled,
+					dao.SysConfig.Columns().IsSecret:     field.IsSecret,
+				}).Insert(); err != nil {
+					return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemCreateFailed, fieldPath), err)
+				}
 				continue
 			}
 
-			// 更新
-			_, err := dao.SysConfig.Ctx(ctx).
-				Where(cols.Id, row.Id).
-				Data(g.Map{cols.Value: gconv.String(v), cols.UpdatedAt: gtime.Now()}).
-				Update()
-			if err != nil {
-				return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemUpdateFailed, k), err)
+			if _, err := dao.SysConfig.Ctx(ctx).TX(tx).
+				Where(dao.SysConfig.Columns().Id, row.Id).
+				Data(g.Map{
+					dao.SysConfig.Columns().Value: value,
+				}).
+				Update(); err != nil {
+				return errs.Wrap(gcode.WithCode(ierrs.ErrSysConfigGroupItemUpdateFailed, fieldPath), err)
 			}
-
-			// 审计日志
-			service.SysAuditLog().Record(ctx, &systemdto.AuditLogCreateInp{
-				Module:     "系统配置",
-				Action:     "更新配置",
-				TargetType: "config",
-				TargetId:   row.Id,
-				OldValue:   g.Map{"value": row.Value},
-				NewValue:   g.Map{"value": v},
-			})
-
-			// 更新 groupData 中的值（使用原有的类型）
-			groupData[k] = types.Convert(gconv.String(v), row.Type)
 		}
 		return nil
 	})
-
 	if err != nil {
 		return errs.WrapIfNoCode(ierrs.ErrSysConfigGroupUpdateFailed, err)
 	}
 
-	// 发布配置变更事件（携带完整的分组数据，无需再次查询）
-	event.Publish(consts.EventConfigChanged, g.Map{
-		"group":     in.Group,
-		"groupData": groupData,
-	}, event.WithContext(ctx))
-
+	publishConfigChanged(ctx, in.Group)
 	return nil
 }
 
-// ========== 配置同步 ==========
-
-// SyncConfig 同步配置（发布事件，触发缓存更新）
 func (s *sSysConfig) SyncConfig(ctx context.Context, groups ...string) error {
-	// 如果没有指定分组，查询所有分组
-	if len(groups) == 0 {
-		cols := dao.SysConfig.Columns()
-		var groupArray gdb.Array
-		var err error
-		groupArray, err = dao.SysConfig.Ctx(ctx).
-			Fields(cols.Group).
-			Group(cols.Group).
-			Array()
-		if err != nil {
-			return errs.Wrap(ierrs.ErrSysConfigGroupsQueryFailed, err)
-		}
-		groups = gconv.Strings(groupArray)
+	if err := configlib.SyncConfig(ctx, groups...); err != nil {
+		return errs.Wrap(ierrs.ErrSysConfigGroupUpdateFailed, err)
 	}
-
-	cols := dao.SysConfig.Columns()
-	for _, group := range groups {
-		// 预先查询该分组的所有配置数据
-		var configs []*entity.SysConfig
-		err := dao.SysConfig.Ctx(ctx).
-			Where(cols.Group, group).
-			Where(cols.Status, consts.StatusEnabled).
-			OrderAsc(cols.Sort).
-			Scan(&configs)
-
-		if err != nil {
-			g.Log().Warningf(ctx, "[Config] 查询配置分组 [%s] 失败: %v", group, err)
-			// 查询失败也发布事件，让事件处理器的兜底逻辑处理
-			event.Publish(consts.EventConfigChanged, g.Map{
-				"group": group,
-			}, event.WithContext(ctx))
-			continue
-		}
-
-		// 构建配置数据 Map
-		groupData := make(map[string]any, len(configs))
-		for _, cfg := range configs {
-			value := cfg.Value
-			if value == "" {
-				value = cfg.DefaultValue
-			}
-			groupData[cfg.Key] = types.Convert(value, cfg.Type)
-		}
-
-		// 发布配置变更事件（携带完整的分组数据）
-		event.Publish(consts.EventConfigChanged, g.Map{
-			"group":     group,
-			"groupData": groupData,
-		}, event.WithContext(ctx))
-		g.Log().Infof(ctx, "[Config] 已发布配置同步事件: %s (%d项)", group, len(groupData))
-	}
-
 	return nil
+}
+
+func (s *sSysConfig) groupRows(ctx context.Context, group string) ([]*entity.SysConfig, error) {
+	cols := dao.SysConfig.Columns()
+	rows := make([]*entity.SysConfig, 0)
+	if err := dao.SysConfig.Ctx(ctx).
+		Where(cols.GroupCode, group).
+		Scan(&rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func configItemFromRow(row *entity.SysConfig) *systemdto.ConfigItem {
+	if row == nil {
+		return nil
+	}
+	item := &systemdto.ConfigItem{
+		Id:           row.Id,
+		Group:        row.GroupCode,
+		FieldPath:    row.FieldPath,
+		Key:          row.FieldPath,
+		Name:         row.Name,
+		Type:         row.Type,
+		DefaultValue: row.DefaultValue,
+		Sort:         row.Sort,
+		Desc:         row.Desc,
+		Remark:       row.Remark,
+		Status:       row.Status,
+		IsSecret:     row.IsSecret == 1,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+	}
+	if row.Value != nil {
+		item.Value = *row.Value
+		item.ValueSet = true
+	}
+	return item
+}
+
+func publishConfigChanged(ctx context.Context, group string) {
+	event.Publish(consts.EventConfigChanged, g.Map{"group": group}, event.WithContext(ctx))
+}
+
+func normalizedFieldPath(fieldPath, key string) string {
+	fieldPath = strings.TrimSpace(fieldPath)
+	if fieldPath != "" {
+		return fieldPath
+	}
+	return strings.TrimSpace(key)
+}
+
+func inputStatus(status *int) int {
+	if status == nil {
+		return consts.StatusEnabled
+	}
+	return *status
+}
+
+func nullableValue(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+func fallbackString(value, fallback string) string {
+	if strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	return value
 }

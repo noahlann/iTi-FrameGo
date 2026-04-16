@@ -26,6 +26,7 @@ type SysResourcesColumns struct {
 	Module    string // 模块名称（如：system）
 	Resource  string // 资源名称（如：user）
 	Action    string // 操作名称（如：list, create, update, delete）
+	MatchType string // 匹配类型：api/action
 	Path      string // 路由路径
 	Method    string // HTTP方法
 	Summary   string // 接口描述
@@ -43,6 +44,7 @@ var sysResourcesColumns = SysResourcesColumns{
 	Module:    "module",
 	Resource:  "resource",
 	Action:    "action",
+	MatchType: "match_type",
 	Path:      "path",
 	Method:    "method",
 	Summary:   "summary",

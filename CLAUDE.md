@@ -4,9 +4,9 @@
 
 ## 项目概述
 
-iTi-FrameGo 是基于 GoFrame V2 的企业级快速开发框架，实现了基于 Casbin 的 RBAC3 权限控制、基于 Sa-Token-Go 的多端登录管理，以及符合等保要求的全面审计日志系统。
+iTi-FrameGo 是基于 GoFrame V2 的企业级快速开发框架，实现了以内建 Authorizer 为核心的统一权限控制、基于 Sa-Token-Go 的多端登录管理，以及符合等保要求的全面审计日志系统。
 
-**技术栈**: GoFrame v2, Casbin, Sa-Token-Go, MySQL, Redis
+**技术栈**: GoFrame v2, Authorizer, Sa-Token-Go, MySQL, Redis
 
 ## 常用命令
 
@@ -23,9 +23,9 @@ go run main.go scheduler # 仅任务调度器
 
 ### 代码生成
 ```bash
-# 从数据库表生成 DAO/DO/Entity
+# 从数据库表生成 DAO/DO/Entity（会清理数据库中已不存在的旧生成文件）
 make dao
-# 或: gf gen dao
+# 或: gf gen dao -a
 
 # 从 API 定义生成控制器
 make ctrl
@@ -85,7 +85,7 @@ go test -v ./internal/logic/user/...
   - **entity/**: 数据库实体（自动生成，禁止手动编辑）
   - **model/**: 业务模型和 DTO（可编辑）
 - **internal/router/**: 路由注册
-- **internal/library/**: 核心库（token、casbin、event、queue 等）
+- **internal/library/**: 核心库（token、authorizer、event、queue 等）
 - **internal/global/**: 全局初始化和路由管理
 
 ### 核心库说明
@@ -96,9 +96,9 @@ go test -v ./internal/logic/user/...
 - Redis 存储 token
 - 中间件: `token.Auth()` 用于身份认证
 
-**权限控制** (`internal/library/casbin/`):
-- 基于 Casbin 的 RBAC3 模型
-- 数据库适配器存储策略
+**权限控制** (`internal/library/authorizer/`):
+- 基于角色快照的统一授权器
+- 支持角色继承、role-menu 导航过滤、resource/action 权限点和数据范围解析
 - 中间件: `middleware.Permission()` 用于权限验证
 - 权限收集器: 自动从路由注解收集 API 权限
 
@@ -253,7 +253,7 @@ event.GetDefaultBus().PublishAsync("user.registered", g.Map{
 定义在 `internal/logic/middleware/`:
 - `PreFilter`: 请求预处理、CORS、trace ID
 - `Response`: 统一响应格式化
-- `Permission`: 基于 Casbin 的权限验证
+- `Permission`: 基于 Authorizer 的权限验证
 - `LimitBlacklist`: IP 黑名单和限流
 
 ### 树形结构 (iTree)

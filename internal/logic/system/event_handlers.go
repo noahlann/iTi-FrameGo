@@ -5,7 +5,7 @@ import (
 	"iTi-FrameGo/internal/consts"
 	"iTi-FrameGo/internal/dao"
 	ierrs "iTi-FrameGo/internal/errors"
-	"iTi-FrameGo/internal/library/casbin"
+	"iTi-FrameGo/internal/library/authorizer"
 	"iTi-FrameGo/internal/library/event"
 	"iTi-FrameGo/internal/library/token"
 	"iTi-FrameGo/internal/model/model/eventdto"
@@ -27,28 +27,36 @@ func init() {
 // RegisterPermissionEventHandlers 注册权限相关事件处理器
 func RegisterPermissionEventHandlers() {
 	// 角色权限更新事件
-	event.Subscribe(consts.EventRolePermissionUpdated, &event.HandlerConfig{
-		Name:       "SyncToCasbin",
-		Handler:    HandleSyncRolePermissionToCasbin,
+	event.Subscribe(consts.EventRoleResourcesChanged, &event.HandlerConfig{
+		Name:       "InvalidateRoleSnapshot",
+		Handler:    HandleInvalidateRoleSnapshot,
 		Timeout:    10 * time.Second,
 		RetryTimes: 3,
-		Order:      1, // 高优先级，同步执行
+		Order:      1,
 	})
 
-	event.Subscribe(consts.EventRolePermissionUpdated, &event.HandlerConfig{
-		Name:       "InvalidateUserCache",
-		Handler:    HandleInvalidateUserCacheOnRoleChange,
-		Timeout:    5 * time.Second,
-		RetryTimes: 2,
-		Order:      2, // 同步执行
-	})
-
-	event.Subscribe(consts.EventRolePermissionUpdated, &event.HandlerConfig{
+	event.Subscribe(consts.EventRoleResourcesChanged, &event.HandlerConfig{
 		Name:       "WritePermissionAudit",
 		Handler:    HandleWritePermissionAudit,
 		Timeout:    10 * time.Second,
 		RetryTimes: 1,
 		Order:      100, // 低优先级，可异步
+	})
+
+	event.Subscribe(consts.EventRoleMenusChanged, &event.HandlerConfig{
+		Name:       "InvalidateUsersOnRoleMenusChanged",
+		Handler:    HandleInvalidateUsersOnRoleMenusChanged,
+		Timeout:    10 * time.Second,
+		RetryTimes: 2,
+		Order:      1,
+	})
+
+	event.Subscribe(consts.EventRoleDataScopeChanged, &event.HandlerConfig{
+		Name:       "InvalidateRoleSnapshotOnDataScopeChanged",
+		Handler:    HandleInvalidateRoleSnapshotOnDataScopeChanged,
+		Timeout:    10 * time.Second,
+		RetryTimes: 2,
+		Order:      1,
 	})
 
 	// 角色创建事件
@@ -86,7 +94,7 @@ func RegisterPermissionEventHandlers() {
 	})
 
 	// 用户角色变更事件
-	event.Subscribe(consts.EventUserRoleChanged, &event.HandlerConfig{
+	event.Subscribe(consts.EventUserRolesChanged, &event.HandlerConfig{
 		Name:       "InvalidateUserSession",
 		Handler:    HandleInvalidateUserSession,
 		Timeout:    5 * time.Second,
@@ -94,7 +102,7 @@ func RegisterPermissionEventHandlers() {
 		Order:      1, // 高优先级
 	})
 
-	event.Subscribe(consts.EventUserRoleChanged, &event.HandlerConfig{
+	event.Subscribe(consts.EventUserRolesChanged, &event.HandlerConfig{
 		Name:       "WriteUserRoleChangedAudit",
 		Handler:    HandleWriteUserRoleChangedAudit,
 		Timeout:    10 * time.Second,
@@ -105,55 +113,23 @@ func RegisterPermissionEventHandlers() {
 	g.Log().Info(context.Background(), "权限事件处理器注册完成")
 }
 
-// HandleSyncRolePermissionToCasbin 同步角色权限到Casbin
-func HandleSyncRolePermissionToCasbin(ctx context.Context, e *event.Event) error {
+// HandleInvalidateRoleSnapshot 失效角色权限快照
+func HandleInvalidateRoleSnapshot(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RolePermissionPayload)
 	if !ok {
 		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
-	g.Log().Infof(ctx, "同步角色权限到Casbin: roleCode=%s, roleId=%s", payload.RoleCode, payload.RoleId)
-
-	// 调用 Casbin 同步方法
-	err := casbin.SyncRoleToCasbin(ctx, payload.RoleCode)
-	if err != nil {
-		g.Log().Errorf(ctx, "同步角色权限到Casbin失败: roleCode=%s, error=%v", payload.RoleCode, err)
-		return errs.Wrap(ierrs.GenericOperationFailed("角色权限同步"), err)
-	}
-
-	g.Log().Infof(ctx, "同步角色权限到Casbin成功: roleCode=%s", payload.RoleCode)
+	authorizer.InvalidateRoleSnapshots(ctx, payload.RoleId)
 	return nil
 }
 
-// HandleInvalidateUserCacheOnRoleChange 清除受影响用户的缓存
-func HandleInvalidateUserCacheOnRoleChange(ctx context.Context, e *event.Event) error {
-	payload, ok := e.Data.(*eventdto.RolePermissionPayload)
+func HandleInvalidateRoleSnapshotOnDataScopeChanged(ctx context.Context, e *event.Event) error {
+	payload, ok := e.Data.(*eventdto.RoleDataScopeChangedPayload)
 	if !ok {
 		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
-
-	g.Log().Infof(ctx, "清除角色相关用户缓存: roleId=%s", payload.RoleId)
-
-	// 查询拥有该角色的所有用户
-	var userRoles []struct {
-		UserId string `json:"userId"`
-	}
-	err := dao.SysUserRole.Ctx(ctx).
-		Fields(dao.SysUserRole.Columns().UserId).
-		Where(dao.SysUserRole.Columns().RoleId, payload.RoleId).
-		Scan(&userRoles)
-	if err != nil {
-		return errs.Wrap(ierrs.GenericQueryFailed("用户角色"), err)
-	}
-
-	// 清除每个用户的会话缓存
-	for _, ur := range userRoles {
-		if err := token.ClearUserSession(ctx, ur.UserId); err != nil {
-			g.Log().Warningf(ctx, "清除用户会话失败: userId=%s, error=%v", ur.UserId, err)
-		}
-	}
-
-	g.Log().Infof(ctx, "清除角色相关用户缓存完成: roleId=%s, affectedUsers=%d", payload.RoleId, len(userRoles))
+	authorizer.InvalidateRoleSnapshots(ctx, payload.RoleId)
 	return nil
 }
 
@@ -224,23 +200,46 @@ func HandleWriteRoleCreatedAudit(ctx context.Context, e *event.Event) error {
 	return nil
 }
 
-// HandleCleanupRoleData 清理角色数据（从Casbin中删除）
+// HandleCleanupRoleData 清理角色数据缓存
 func HandleCleanupRoleData(ctx context.Context, e *event.Event) error {
 	payload, ok := e.Data.(*eventdto.RoleDeletedPayload)
 	if !ok {
 		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
-	g.Log().Infof(ctx, "清理角色数据: roleCode=%s, roleId=%s", payload.RoleCode, payload.RoleId)
+	authorizer.InvalidateRoleSnapshots(ctx, append([]string{payload.RoleId}, payload.AffectedRoles...)...)
+	authorizer.InvalidateUserSnapshots(ctx, payload.AffectedUsers...)
+	return nil
+}
 
-	// 从 Casbin 中删除角色的所有策略
-	err := casbin.RemoveRoleFromCasbin(ctx, payload.RoleCode)
-	if err != nil {
-		g.Log().Errorf(ctx, "从Casbin删除角色失败: roleCode=%s, error=%v", payload.RoleCode, err)
-		return errs.Wrap(ierrs.GenericDeleteFailed("角色Casbin策略"), err)
+func HandleInvalidateUsersOnRoleMenusChanged(ctx context.Context, e *event.Event) error {
+	payload, ok := e.Data.(*eventdto.RoleMenusChangedPayload)
+	if !ok {
+		return errs.New(ierrs.ErrSysEventPayloadInvalid)
 	}
 
-	g.Log().Infof(ctx, "清理角色数据成功: roleCode=%s", payload.RoleCode)
+	var userRoles []struct {
+		UserId string `json:"userId"`
+	}
+	if err := dao.SysUserRole.Ctx(ctx).
+		Fields(dao.SysUserRole.Columns().UserId).
+		Where(dao.SysUserRole.Columns().RoleId, payload.RoleId).
+		Scan(&userRoles); err != nil {
+		return errs.Wrap(ierrs.GenericQueryFailed("角色用户"), err)
+	}
+
+	userIDs := make([]string, 0, len(userRoles))
+	for _, item := range userRoles {
+		if item.UserId != "" {
+			userIDs = append(userIDs, item.UserId)
+		}
+	}
+	authorizer.InvalidateUserSnapshots(ctx, userIDs...)
+	for _, userID := range userIDs {
+		if err := token.ClearUserSession(ctx, userID); err != nil {
+			g.Log().Warningf(ctx, "清除角色菜单变更用户会话失败: userId=%s, error=%v", userID, err)
+		}
+	}
 	return nil
 }
 
@@ -311,6 +310,7 @@ func HandleInvalidateUserSession(ctx context.Context, e *event.Event) error {
 		g.Log().Warningf(ctx, "清除用户会话失败: userId=%s, error=%v", payload.UserId, err)
 		return errs.Wrap(ierrs.GenericOperationFailed("用户会话清理"), err)
 	}
+	authorizer.InvalidateUserSnapshots(ctx, payload.UserId)
 
 	// 注意：这里可以扩展为强制用户重新登录（清除token等）
 	// 目前只清除缓存，用户下次请求时会重新加载权限

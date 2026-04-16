@@ -21,42 +21,44 @@ type SysRoleDao struct {
 
 // SysRoleColumns defines and stores column names for the table sys_role.
 type SysRoleColumns struct {
-	Id        string // 主键ID
-	ParentId  string // 父角色ID
-	Level     string // 层级（1-N）
-	Path      string // 路径（/id1/id2/id3/）
-	Ancestors string // 祖先ID列表（id1,id2,id3）
-	Name      string // 角色名称
-	Code      string // 角色编码
-	DataScope string // 数据范围
-	Desc      string // 角色描述
-	Remark    string // 备注
-	Sort      string // 排序
-	Status    string // 状态：0-禁用 1-启用
-	CreatedAt string // 创建时间
-	CreatedBy string // 创建人ID
-	UpdatedAt string // 更新时间
-	UpdatedBy string // 更新人ID
+	Id             string // 主键ID
+	ParentId       string // 父角色ID
+	Level          string // 层级（1-N）
+	Path           string // 路径（/id1/id2/id3/）
+	Ancestors      string // 祖先ID列表（id1,id2,id3）
+	Name           string // 角色名称
+	Code           string // 角色编码
+	DataScope      string // 数据范围
+	DataScopeValue string // 数据范围扩展配置
+	Desc           string // 角色描述
+	Remark         string // 备注
+	Sort           string // 排序
+	Status         string // 状态：0-禁用 1-启用
+	CreatedAt      string // 创建时间
+	CreatedBy      string // 创建人ID
+	UpdatedAt      string // 更新时间
+	UpdatedBy      string // 更新人ID
 }
 
 // sysRoleColumns holds the columns for the table sys_role.
 var sysRoleColumns = SysRoleColumns{
-	Id:        "id",
-	ParentId:  "parent_id",
-	Level:     "level",
-	Path:      "path",
-	Ancestors: "ancestors",
-	Name:      "name",
-	Code:      "code",
-	DataScope: "data_scope",
-	Desc:      "desc",
-	Remark:    "remark",
-	Sort:      "sort",
-	Status:    "status",
-	CreatedAt: "created_at",
-	CreatedBy: "created_by",
-	UpdatedAt: "updated_at",
-	UpdatedBy: "updated_by",
+	Id:             "id",
+	ParentId:       "parent_id",
+	Level:          "level",
+	Path:           "path",
+	Ancestors:      "ancestors",
+	Name:           "name",
+	Code:           "code",
+	DataScope:      "data_scope",
+	DataScopeValue: "data_scope_value",
+	Desc:           "desc",
+	Remark:         "remark",
+	Sort:           "sort",
+	Status:         "status",
+	CreatedAt:      "created_at",
+	CreatedBy:      "created_by",
+	UpdatedAt:      "updated_at",
+	UpdatedBy:      "updated_by",
 }
 
 // NewSysRoleDao creates and returns a new DAO object for table data access.

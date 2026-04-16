@@ -2,7 +2,7 @@ package consts
 
 // 角色相关常量
 const (
-	SuperAdminRoleCode = "superadmin" // 超级管理员角色编码
+	SuperAdminRoleCode = "SUPERADMIN" // 超级管理员角色编码
 )
 
 // 数据权限范围

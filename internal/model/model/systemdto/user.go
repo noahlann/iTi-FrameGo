@@ -17,6 +17,9 @@ type SysUserQueryInp struct {
 	Phone    string        `json:"phone" dc:"手机号码"`
 	Email    string        `json:"email" dc:"邮箱"`
 	Realname string        `json:"realname" dc:"真实姓名"`
+	DeptId   string        `json:"deptId" dc:"部门ID"`
+	RoleId   string        `json:"roleId" dc:"角色ID"`
+	PostId   string        `json:"postId" dc:"岗位ID"`
 	Gender   consts.Gender `json:"gender" dc:"性别"`
 	basedto.CreatedAtRangeInp
 }

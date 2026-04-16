@@ -19,15 +19,21 @@ import (
 type MinioDriver struct {
 	config      *model.StorageConfig
 	client      *minio.Client
+	core        *minio.Core
 	localDriver *LocalDriver // 用于缩略图降级
 }
 
 // NewMinioDriver 创建MinIO驱动
 func NewMinioDriver(config *model.StorageConfig, localDriver *LocalDriver) (*MinioDriver, error) {
-	client, err := minio.New(config.MinioEndpoint, &minio.Options{
+	options := &minio.Options{
 		Creds:  credentials.NewStaticV4(config.MinioAccessKey, config.MinioSecretKey, ""),
 		Secure: config.MinioUseSSL == 1,
-	})
+	}
+	client, err := minio.New(config.MinioEndpoint, options)
+	if err != nil {
+		return nil, err
+	}
+	core, err := minio.NewCore(config.MinioEndpoint, options)
 	if err != nil {
 		return nil, err
 	}
@@ -39,6 +45,7 @@ func NewMinioDriver(config *model.StorageConfig, localDriver *LocalDriver) (*Min
 	return &MinioDriver{
 		config:      config,
 		client:      client,
+		core:        core,
 		localDriver: localDriver,
 	}, nil
 }
@@ -118,83 +125,173 @@ func (d *MinioDriver) GetThumbnailURL(ctx context.Context, objectKey string, wid
 }
 
 // InitiateMultipartUpload 初始化分片上传
-// MinIO 使用临时对象存储分片，最后通过 ComposeObject 合并
 func (d *MinioDriver) InitiateMultipartUpload(ctx context.Context, objectKey string, opts ...PutOption) (*MultipartUpload, error) {
-	// MinIO 不使用原生分片 API，通过 PutObject + ComposeObject 实现
-	// 使用 objectKey 编码到 uploadId 中
-	uploadId := fmt.Sprintf("minio_%s", objectKey)
+	options := ApplyPutOptions(opts...)
+	uploadID, err := d.core.NewMultipartUpload(ctx, d.config.MinioBucket, objectKey, minio.PutObjectOptions{
+		ContentType: options.ContentType,
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	return &MultipartUpload{
-		UploadId:  uploadId,
-		ObjectKey: objectKey,
+		UploadId:       d.encodeUploadId(uploadID, objectKey),
+		ObjectKey:      objectKey,
+		ProviderUpload: uploadID,
 	}, nil
+}
+
+func (d *MinioDriver) CreateDirectMultipartUpload(
+	ctx context.Context,
+	objectKey string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	managed, err := d.InitiateMultipartUpload(ctx, objectKey, opts...)
+	if err != nil {
+		return nil, err
+	}
+	directUpload, buildErr := d.buildDirectMultipartUpload(ctx, managed.UploadId, partSize, totalParts)
+	if buildErr != nil {
+		_ = d.AbortMultipartUpload(ctx, managed.UploadId)
+		return nil, buildErr
+	}
+	return directUpload, nil
+}
+
+func (d *MinioDriver) ResumeDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+	opts ...PutOption,
+) (*DirectMultipartUpload, error) {
+	return d.buildDirectMultipartUpload(ctx, uploadId, partSize, totalParts)
 }
 
 // UploadPart 上传分片
 func (d *MinioDriver) UploadPart(ctx context.Context, uploadId string, partNumber int, reader io.Reader, size int64) (*UploadPartResult, error) {
-	objectKey := d.extractObjectKey(uploadId)
-
-	// 将分片作为临时对象存储
-	tempPath := fmt.Sprintf("%s.part%d", objectKey, partNumber)
-	_, err := d.client.PutObject(ctx, d.config.MinioBucket, tempPath, reader, size, minio.PutObjectOptions{})
+	multipartUploadID, objectKey := d.decodeUploadId(uploadId)
+	part, err := d.core.PutObjectPart(ctx, d.config.MinioBucket, objectKey, multipartUploadID, partNumber, reader, size, minio.PutObjectPartOptions{})
 	if err != nil {
 		return nil, err
 	}
 
 	return &UploadPartResult{
 		PartNumber: partNumber,
-		ETag:       tempPath, // 使用临时路径作为 ETag
-		Size:       size,
+		ETag:       part.ETag,
+		Size:       part.Size,
 	}, nil
 }
 
 // ListParts 列出已上传的分片
 func (d *MinioDriver) ListParts(ctx context.Context, uploadId string) ([]UploadPartResult, error) {
-	// MinIO 通过临时对象实现分片，无法直接列出
-	return make([]UploadPartResult, 0), nil
+	multipartUploadID, objectKey := d.decodeUploadId(uploadId)
+	partNumberMarker := 0
+	parts := make([]UploadPartResult, 0)
+
+	for {
+		result, err := d.core.ListObjectParts(ctx, d.config.MinioBucket, objectKey, multipartUploadID, partNumberMarker, 1000)
+		if err != nil {
+			return nil, err
+		}
+		for _, part := range result.ObjectParts {
+			parts = append(parts, UploadPartResult{
+				PartNumber: part.PartNumber,
+				ETag:       part.ETag,
+				Size:       part.Size,
+			})
+		}
+		if !result.IsTruncated {
+			break
+		}
+		partNumberMarker = result.NextPartNumberMarker
+	}
+
+	return sortPartsByNumber(parts), nil
 }
 
-// CompleteMultipartUpload 完成分片上传（合并临时对象）
+// CompleteMultipartUpload 完成分片上传
 func (d *MinioDriver) CompleteMultipartUpload(ctx context.Context, uploadId string, parts []CompletePart) (string, error) {
-	objectKey := d.extractObjectKey(uploadId)
-
-	// 使用 ComposeObject 合并分片
-	var srcOpts []minio.CopySrcOptions
+	multipartUploadID, objectKey := d.decodeUploadId(uploadId)
+	completedParts := make([]minio.CompletePart, 0, len(parts))
 	for _, p := range parts {
-		srcOpts = append(srcOpts, minio.CopySrcOptions{
-			Bucket: d.config.MinioBucket,
-			Object: p.ETag, // 临时文件路径
+		completedParts = append(completedParts, minio.CompletePart{
+			PartNumber: p.PartNumber,
+			ETag:       p.ETag,
 		})
 	}
 
-	_, err := d.client.ComposeObject(ctx, minio.CopyDestOptions{
-		Bucket: d.config.MinioBucket,
-		Object: objectKey,
-	}, srcOpts...)
+	_, err := d.core.CompleteMultipartUpload(ctx, d.config.MinioBucket, objectKey, multipartUploadID, completedParts, minio.PutObjectOptions{})
 	if err != nil {
 		return "", errs.Wrap(ErrMergeFailed, err)
-	}
-
-	// 删除临时分片文件
-	for _, p := range parts {
-		d.client.RemoveObject(ctx, d.config.MinioBucket, p.ETag, minio.RemoveObjectOptions{})
 	}
 
 	return objectKey, nil
 }
 
-// AbortMultipartUpload 取消分片上传（删除临时对象）
+// AbortMultipartUpload 取消分片上传
 func (d *MinioDriver) AbortMultipartUpload(ctx context.Context, uploadId string) error {
-	// 临时分片由包级 progress store 管理，此处无需额外清理
-	// 如需清理可通过 ListParts 获取后逐个删除
-	return nil
+	multipartUploadID, objectKey := d.decodeUploadId(uploadId)
+	return d.core.AbortMultipartUpload(ctx, d.config.MinioBucket, objectKey, multipartUploadID)
 }
 
-// extractObjectKey 从 uploadId 中提取 objectKey
-func (d *MinioDriver) extractObjectKey(uploadId string) string {
-	const prefix = "minio_"
-	if len(uploadId) > len(prefix) {
-		return uploadId[len(prefix):]
+func (d *MinioDriver) encodeUploadId(multipartUploadID, objectKey string) string {
+	return fmt.Sprintf("%s|%s", multipartUploadID, objectKey)
+}
+
+func (d *MinioDriver) decodeUploadId(uploadId string) (multipartUploadID, objectKey string) {
+	for i := 0; i < len(uploadId); i++ {
+		if uploadId[i] == '|' {
+			return uploadId[:i], uploadId[i+1:]
+		}
 	}
-	return uploadId
+	return uploadId, ""
+}
+
+func (d *MinioDriver) buildDirectMultipartUpload(
+	ctx context.Context,
+	uploadId string,
+	partSize int64,
+	totalParts int,
+) (*DirectMultipartUpload, error) {
+	if totalParts <= 0 {
+		totalParts = 1
+	}
+	multipartUploadID, objectKey := d.decodeUploadId(uploadId)
+	uploadURLs := make([]string, 0, totalParts)
+	for partNumber := 1; partNumber <= totalParts; partNumber++ {
+		reqParams := make(url.Values)
+		reqParams.Set("partNumber", fmt.Sprintf("%d", partNumber))
+		reqParams.Set("uploadId", multipartUploadID)
+		presignedURL, signErr := d.client.Presign(
+			ctx,
+			"PUT",
+			d.config.MinioBucket,
+			objectKey,
+			time.Hour,
+			reqParams,
+		)
+		if signErr != nil {
+			return nil, signErr
+		}
+		uploadURLs = append(uploadURLs, presignedURL.String())
+	}
+	uploadedParts, err := d.ListParts(ctx, uploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &DirectMultipartUpload{
+		UploadId:       uploadId,
+		ObjectKey:      objectKey,
+		Provider:       DriverMinio,
+		ProviderUpload: multipartUploadID,
+		ChunkSize:      partSize,
+		TotalParts:     totalParts,
+		UploadURLs:     uploadURLs,
+		Headers:        map[string]string{},
+		Credential:     map[string]any{},
+		UploadedParts:  uploadedParts,
+	}, nil
 }

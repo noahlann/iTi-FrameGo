@@ -80,6 +80,7 @@ func (c *ControllerConfig) Update(ctx context.Context, req *config.UpdateReq) (r
 }
 
 func (c *ControllerConfig) UpdateById(ctx context.Context, req *config.UpdateByIdReq) (res *config.UpdateByIdRes, err error) {
+	req.ConfigUpdateInp.Id = req.Id
 	err = service.SysConfig().Update(ctx, &req.ConfigUpdateInp)
 	if err != nil {
 		return nil, err

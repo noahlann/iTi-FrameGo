@@ -21,38 +21,58 @@ type SysUserDao struct {
 
 // SysUserColumns defines and stores column names for the table sys_user.
 type SysUserColumns struct {
-	Id        string // 主键ID
-	Type      string // 用户类型
-	Username  string // 用户名
-	Phone     string // 手机号码
-	Email     string // 邮箱
-	Password  string // 密码
-	Realname  string // 真实姓名
-	Avatar    string // 头像
-	Gender    string // 性别
-	Status    string // 状态：0-禁用 1-启用
-	CreatedAt string // 创建时间
-	UpdatedAt string // 更新时间
-	Desc      string // 描述
-	Remark    string // 备注
+	Id                 string // 主键ID
+	Type               string // 用户类型
+	Username           string // 用户名
+	Phone              string // 手机号码
+	PhoneVerifiedAt    string // 手机验证时间
+	Email              string // 邮箱
+	EmailVerifiedAt    string // 邮箱验证时间
+	Password           string // 密码
+	PasswordUpdatedAt  string // 密码最近更新时间
+	Realname           string // 真实姓名
+	Avatar             string // 头像
+	Bio                string // 个人简介
+	Gender             string // 性别
+	Status             string // 状态：0-禁用 1-启用
+	ActivatedAt        string // 账号激活时间
+	ActivationRequired string // 是否需要激活 0否 1是
+	MfaEnabled         string // 是否启用二次验证 0否 1是
+	LastLoginAt        string // 最近登录时间
+	LastLoginMethod    string // 最近登录方式
+	RegisterSource     string // 注册来源
+	CreatedAt          string // 创建时间
+	UpdatedAt          string // 更新时间
+	Desc               string // 描述
+	Remark             string // 备注
 }
 
 // sysUserColumns holds the columns for the table sys_user.
 var sysUserColumns = SysUserColumns{
-	Id:        "id",
-	Type:      "type",
-	Username:  "username",
-	Phone:     "phone",
-	Email:     "email",
-	Password:  "password",
-	Realname:  "realname",
-	Avatar:    "avatar",
-	Gender:    "gender",
-	Status:    "status",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	Desc:      "desc",
-	Remark:    "remark",
+	Id:                 "id",
+	Type:               "type",
+	Username:           "username",
+	Phone:              "phone",
+	PhoneVerifiedAt:    "phone_verified_at",
+	Email:              "email",
+	EmailVerifiedAt:    "email_verified_at",
+	Password:           "password",
+	PasswordUpdatedAt:  "password_updated_at",
+	Realname:           "realname",
+	Avatar:             "avatar",
+	Bio:                "bio",
+	Gender:             "gender",
+	Status:             "status",
+	ActivatedAt:        "activated_at",
+	ActivationRequired: "activation_required",
+	MfaEnabled:         "mfa_enabled",
+	LastLoginAt:        "last_login_at",
+	LastLoginMethod:    "last_login_method",
+	RegisterSource:     "register_source",
+	CreatedAt:          "created_at",
+	UpdatedAt:          "updated_at",
+	Desc:               "desc",
+	Remark:             "remark",
 }
 
 // NewSysUserDao creates and returns a new DAO object for table data access.

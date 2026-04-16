@@ -3,7 +3,7 @@
 "nos.object.identifier.required" = "对象标识不能为空"
 "nos.object.info.required" = "对象信息不能为空"
 "nos.object.notfound" = "对象不存在"
-"nos.content.required" = "上传内容不能为空"
+"nos.file.required" = "上传文件不能为空"
 "nos.blob.notfound" = "对象内容不存在"
 "nos.thumbnail.unsupported" = "当前文件类型不支持缩略图"
 "nos.thumbnail.generate.failed" = "缩略图生成失败"
@@ -20,6 +20,8 @@
 "nos.storage.download.failed" = "文件下载失败"
 "nos.storage.merge.failed" = "文件合并失败"
 "nos.storage.operation.failed" = "存储操作失败"
+"nos.access.denied" = "无权访问该对象"
+"nos.hash.mismatch" = "文件校验失败，请重新上传"
 
 "nos.validation.upload_id.required" = "uploadId不能为空"
 "nos.validation.part_number.required" = "分片号不能为空"

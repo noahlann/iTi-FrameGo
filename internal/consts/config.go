@@ -16,6 +16,8 @@ const (
 	ConfigGroupGeo     = "geo"     // 地理配置
 	ConfigGroupSmtp    = "smtp"    // 邮件配置
 	ConfigGroupRole    = "role"    // 角色配置
+	ConfigGroupRisk    = "risk"    // 风险验证配置
+	ConfigGroupSocial  = "social"  // 社交登录配置
 )
 
 // ConfigGroups 所有配置分组（用于遍历）
@@ -29,6 +31,8 @@ var ConfigGroups = []string{
 	ConfigGroupGeo,
 	ConfigGroupSmtp,
 	ConfigGroupRole,
+	ConfigGroupRisk,
+	ConfigGroupSocial,
 }
 
 // ConfigGroupNames 配置分组名称映射
@@ -42,28 +46,34 @@ var ConfigGroupNames = map[string]string{
 	ConfigGroupGeo:     "地理配置",
 	ConfigGroupSmtp:    "邮件配置",
 	ConfigGroupRole:    "角色配置",
+	ConfigGroupRisk:    "风险验证配置",
+	ConfigGroupSocial:  "社交登录配置",
 }
 
 // ConfigMaskDemoField 演示环境下需要隐藏的配置
 var ConfigMaskDemoField = map[string]struct{}{
 	// 邮箱
-	"smtpUser": {}, "smtpPass": {},
+	"smtp.user": {}, "smtp.password": {},
 
 	// 云存储
-	"storageUCloudPublicKey": {}, "storageUCloudPrivateKey": {}, "storageCosSecretId": {}, "storageCosSecretKey": {},
-	"storageOssSecretId": {}, "storageOssSecretKey": {}, "storageQiNiuAccessKey": {}, "storageQiNiuSecretKey": {},
-	"storageMinioAccessKey": {}, "storageMinioSecretKey": {},
+	"storage.ucloudPublicKey": {}, "storage.ucloudPrivateKey": {}, "storage.cosSecretId": {}, "storage.cosSecretKey": {},
+	"storage.ossSecretId": {}, "storage.ossSecretKey": {}, "storage.qiNiuAccessKey": {}, "storage.qiNiuSecretKey": {},
+	"storage.minioAccessKey": {}, "storage.minioSecretKey": {},
 
 	// 地图
-	"geoAmapWebKey": {},
+	"geo.amapWebKey": {},
 
 	// 短信
-	"smsAliYunAccessKeyID": {}, "smsAliYunAccessKeySecret": {}, "smsTencentSecretId": {}, "smsTencentSecretKey": {},
+	"sms.aliyunAccessKeyId": {}, "sms.aliyunAccessKeySecret": {}, "sms.tencentSecretId": {}, "sms.tencentSecretKey": {},
 
 	// 支付
 	"payWxPayMchId": {}, "payWxPaySerialNo": {}, "payWxPayAPIv3Key": {}, "payWxPayPrivateKey": {}, "payQQPayMchId": {}, "payQQPayApiKey": {},
 
 	// 微信
-	"officialAccountAppSecret": {}, "officialAccountToken": {}, "officialAccountEncodingAESKey": {}, "openPlatformAppSecret": {},
-	"openPlatformToken": {}, "openPlatformEncodingAESKey": {},
+	"wechat.officialAccount.appSecret": {}, "wechat.officialAccount.token": {}, "wechat.officialAccount.encodingAESKey": {},
+	"wechat.openPlatform.appSecret": {}, "wechat.openPlatform.token": {}, "wechat.openPlatform.encodingAESKey": {},
+
+	// 风险验证 / 社交
+	"risk.geetest.captchaId": {}, "risk.geetest.captchaKey": {},
+	"social.providers": {},
 }
